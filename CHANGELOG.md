@@ -22,3 +22,4 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - Transactional integrity tests and database architecture documentation.
 - Database initialization on application startup.
 - Account domain model with archive and restore rules.
+- Account persistence, migration, and create/update/archive use cases.

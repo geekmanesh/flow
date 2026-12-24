@@ -11,7 +11,7 @@ def test_initialize_storage_creates_migrated_database(isolate_user_directories: 
         assert storage.path == database_path()
         assert storage.path.parent == isolate_user_directories
         assert storage.path.exists()
-        assert current_version(storage.connection) == 1
+        assert current_version(storage.connection) == 2
         row = storage.connection.execute(
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
             ("app_settings",),
@@ -38,6 +38,6 @@ def test_initialize_storage_is_safe_to_run_twice(isolate_user_directories: Path)
         assert isolate_user_directories.exists()
         assert row is not None
         assert row[0] == "IRR"
-        assert current_version(second.connection) == 1
+        assert current_version(second.connection) == 2
     finally:
         second.close()

@@ -39,7 +39,11 @@ Version 1 creates:
 - `schema_migrations`
 - `app_settings`
 
-Account and ledger tables arrive in Phase 3. Indexes are added with the tables they serve.
+Version 2 creates:
+
+- `accounts`
+
+Ledger tables arrive with the transaction model. Indexes are added with the tables they serve.
 
 ## Backups
 

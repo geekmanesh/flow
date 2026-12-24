@@ -17,10 +17,11 @@ def test_fresh_database_receives_initial_schema(tmp_path: Path) -> None:
             row[0]
             for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
         }
-        assert version == 1
-        assert current_version(connection) == 1
+        assert version == 2
+        assert current_version(connection) == 2
         assert "schema_migrations" in tables
         assert "app_settings" in tables
+        assert "accounts" in tables
     finally:
         close(connection)
 
@@ -40,7 +41,7 @@ def test_migrations_are_idempotent(tmp_path: Path) -> None:
         ).fetchone()
         assert row is not None
         assert row[0] == "IRR"
-        assert current_version(connection) == 1
+        assert current_version(connection) == 2
     finally:
         close(connection)
 
@@ -52,10 +53,10 @@ def test_failed_migration_rolls_back(tmp_path: Path) -> None:
     connection = connect(tmp_path / "flow.db")
     try:
         apply_migrations(connection)
-        broken_migration = Migration(version=2, name="broken", apply=broken)  # type: ignore[arg-type]
-        with pytest.raises(DatabaseError, match="Migration 2 failed"):
+        broken_migration = Migration(version=3, name="broken", apply=broken)  # type: ignore[arg-type]
+        with pytest.raises(DatabaseError, match="Migration 3 failed"):
             apply_migrations(connection, migrations=(*MIGRATIONS, broken_migration))
-        assert current_version(connection) == 1
+        assert current_version(connection) == 2
         tables = {
             row[0]
             for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -98,7 +99,10 @@ def test_existing_database_is_backed_up_before_migration(tmp_path: Path) -> None
 
         apply_migrations(
             connection,
-            migrations=(Migration(version=2, name="marker", apply=add_marker),),  # type: ignore[arg-type]
+            migrations=(
+                *MIGRATIONS,
+                Migration(version=3, name="marker", apply=add_marker),  # type: ignore[arg-type]
+            ),
             database_path=database,
             backup_dir=backup_dir,
         )

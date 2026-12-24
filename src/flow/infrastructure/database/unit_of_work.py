@@ -7,6 +7,7 @@ from types import TracebackType
 from typing import Self
 
 from flow.core.errors import DatabaseError
+from flow.infrastructure.database.repositories.accounts import SqliteAccountRepository
 from flow.infrastructure.database.repositories.base import SqliteRepository
 
 
@@ -16,6 +17,7 @@ class SqliteUnitOfWork:
     def __init__(self, connection: sqlite3.Connection) -> None:
         self._connection = connection
         self._repository = SqliteRepository(connection)
+        self._accounts = SqliteAccountRepository(connection)
         self._active = False
         self._committed = False
 
@@ -26,6 +28,10 @@ class SqliteUnitOfWork:
     @property
     def repository(self) -> SqliteRepository:
         return self._repository
+
+    @property
+    def accounts(self) -> SqliteAccountRepository:
+        return self._accounts
 
     def __enter__(self) -> Self:
         if self._active:
