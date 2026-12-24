@@ -17,3 +17,4 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - Money and currency value objects using integer minor units.
 - Property-based tests for monetary arithmetic and currency safety.
 - SQLite connection management, XDG paths, and integrity checks.
+- Versioned schema migrations with pre-migration backups.
