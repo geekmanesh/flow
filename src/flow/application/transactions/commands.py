@@ -50,3 +50,15 @@ class TransferCommand:
     occurred_on: date
     description: str = ""
     notes: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class EditTransactionCommand:
+    transaction_id: str
+    amount_major: str
+    occurred_on: date
+    description: str
+    notes: str = ""
+    source_account_id: str | None = None
+    destination_account_id: str | None = None
+    tags: tuple[str, ...] | None = None

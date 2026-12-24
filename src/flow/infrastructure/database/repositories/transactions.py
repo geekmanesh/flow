@@ -32,9 +32,24 @@ class SqliteTransactionRepository:
     def add(self, transaction: LedgerTransaction) -> None:
         self._insert(transaction)
         self._write_tags(transaction)
-        self._audit(transaction, action="created", previous_state=None)
+        self._audit(
+            transaction,
+            action="created",
+            previous_state=None,
+            occurred_at=transaction.created_at,
+        )
 
-    def save(self, transaction: LedgerTransaction, *, previous_state: str) -> None:
+    def save(
+        self,
+        transaction: LedgerTransaction,
+        *,
+        occurred_at: datetime,
+        action: str = "updated",
+    ) -> None:
+        existing = self.get(transaction.id)
+        if existing is None:
+            raise DatabaseError("Transaction could not be updated.")
+        previous_state = serialize_transaction(existing)
         cursor = self._db.execute(
             """
             UPDATE transactions
@@ -53,7 +68,12 @@ class SqliteTransactionRepository:
             (str(transaction.id),),
         )
         self._write_tags(transaction)
-        self._audit(transaction, action="updated", previous_state=previous_state)
+        self._audit(
+            transaction,
+            action=action,
+            previous_state=previous_state,
+            occurred_at=occurred_at,
+        )
 
     def list(
         self,
@@ -140,6 +160,7 @@ class SqliteTransactionRepository:
         *,
         action: str,
         previous_state: str | None,
+        occurred_at: datetime,
     ) -> None:
         self._db.execute(
             """
@@ -154,7 +175,7 @@ class SqliteTransactionRepository:
                 action,
                 previous_state,
                 serialize_transaction(transaction),
-                transaction.created_at.isoformat(),
+                occurred_at.isoformat(),
             ),
         )
 

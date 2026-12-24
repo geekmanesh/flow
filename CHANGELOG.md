@@ -26,3 +26,4 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - Transaction domain with ledger-derived account balances.
 - Transaction persistence and income, expense, deposit, and withdrawal use cases.
 - Atomic account transfers that do not count as income or expense.
+- Transaction edits, voids, history, and ledger audit records.

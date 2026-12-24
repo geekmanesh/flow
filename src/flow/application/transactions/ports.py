@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from typing import Protocol
 
 from flow.application.accounts.ports import AccountRepository
@@ -20,7 +20,13 @@ class TransactionRepository(Protocol):
     def add(self, transaction: LedgerTransaction) -> None:
         """Persist a new transaction and its audit record."""
 
-    def save(self, transaction: LedgerTransaction, *, previous_state: str) -> None:
+    def save(
+        self,
+        transaction: LedgerTransaction,
+        *,
+        occurred_at: datetime,
+        action: str = "updated",
+    ) -> None:
         """Persist a correction and its audit record."""
 
     def list(

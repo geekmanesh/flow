@@ -6,6 +6,7 @@ from datetime import date
 
 from flow.application.transactions.commands import (
     DepositCommand,
+    EditTransactionCommand,
     RecordExpenseCommand,
     RecordIncomeCommand,
     TransferCommand,
@@ -26,7 +27,7 @@ from flow.domain.transactions import (
 
 
 class TransactionService:
-    """Post income, expenses, deposits, withdrawals, and transfers."""
+    """Post, correct, void, and query ledger transactions."""
 
     def __init__(self, uow_factory: LedgerUnitOfWorkFactory, clock: Clock) -> None:
         self._uow_factory = uow_factory
@@ -89,6 +90,49 @@ class TransactionService:
                 notes=command.notes,
             )
             uow.transactions.add(transaction)
+            uow.commit()
+            return transaction
+
+    def get(self, transaction_id: str) -> LedgerTransaction:
+        with self._uow_factory() as uow:
+            return _require_transaction(uow, transaction_id)
+
+    def edit(self, command: EditTransactionCommand) -> LedgerTransaction:
+        with self._uow_factory() as uow:
+            transaction = _require_transaction(uow, command.transaction_id)
+            source_id = _resolve_account_id(
+                command.source_account_id,
+                transaction.source_account_id,
+            )
+            destination_id = _resolve_account_id(
+                command.destination_account_id,
+                transaction.destination_account_id,
+            )
+            _validate_edit_accounts(uow, transaction, source_id, destination_id)
+            transaction.replace_details(
+                amount=Money.from_major(command.amount_major, transaction.amount.currency),
+                occurred_on=command.occurred_on,
+                description=command.description,
+                notes=command.notes,
+                source_account_id=source_id,
+                destination_account_id=destination_id,
+                category_id=transaction.category_id,
+                contact_id=transaction.contact_id,
+                tags=transaction.tags if command.tags is None else command.tags,
+            )
+            uow.transactions.save(transaction, occurred_at=self._clock.now())
+            uow.commit()
+            return transaction
+
+    def void(self, transaction_id: str) -> LedgerTransaction:
+        with self._uow_factory() as uow:
+            transaction = _require_transaction(uow, transaction_id)
+            transaction.void()
+            uow.transactions.save(
+                transaction,
+                occurred_at=self._clock.now(),
+                action="voided",
+            )
             uow.commit()
             return transaction
 
@@ -179,3 +223,35 @@ def _require_active_account(uow: LedgerUnitOfWork, account_id: str) -> Account:
     if account.archived:
         raise InvariantViolation("Archived accounts cannot receive new transactions.")
     return account
+
+
+def _require_transaction(uow: LedgerUnitOfWork, transaction_id: str) -> LedgerTransaction:
+    transaction = uow.transactions.get(EntityId.from_string(transaction_id))
+    if transaction is None:
+        raise NotFoundError("Transaction was not found.")
+    return transaction
+
+
+def _resolve_account_id(value: str | None, fallback: EntityId | None) -> EntityId | None:
+    if value is None:
+        return fallback
+    return EntityId.from_string(value)
+
+
+def _validate_edit_accounts(
+    uow: LedgerUnitOfWork,
+    transaction: LedgerTransaction,
+    source_id: EntityId | None,
+    destination_id: EntityId | None,
+) -> None:
+    original = {transaction.source_account_id, transaction.destination_account_id}
+    for account_id in (source_id, destination_id):
+        if account_id is None:
+            continue
+        account = uow.accounts.get(account_id)
+        if account is None:
+            raise NotFoundError("Account was not found.")
+        if account.currency != transaction.amount.currency:
+            raise CurrencyMismatchError("Transaction currency must match the account currency.")
+        if account.archived and account_id not in original:
+            raise InvariantViolation("Archived accounts cannot receive new transactions.")
