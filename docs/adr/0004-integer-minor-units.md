@@ -15,5 +15,6 @@ Represent money as integer minor units plus a currency code. Persist `amount_min
 ## Consequences
 
 - `float` is forbidden for money.
-- Currency precision is part of the currency model, for example 0 for IRR and 2 for USD or EUR.
+- Currency precision follows ISO 4217 minor-unit exponents, for example 0 for JPY and 2 for IRR, USD, or EUR.
 - Display formatting is a presentation concern; storage remains integer minor units.
+- Extra fractional digits are rejected unless the caller supplies an explicit rounding mode.

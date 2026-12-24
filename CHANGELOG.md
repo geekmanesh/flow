@@ -14,3 +14,4 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - GitHub CI, release workflow, and contribution templates.
 - Initial architecture documentation and ADRs.
 - Domain foundation: identity, errors, events, repository and unit-of-work ports.
+- Money and currency value objects using integer minor units.
