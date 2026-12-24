@@ -48,3 +48,4 @@ The shared kernel provides entity identity, domain events, error types, a clock 
 - [Bounded contexts](bounded-contexts.md)
 - [Financial design decisions](financial-decisions.md)
 - [ADR index](../adr/README.md)
+- [Database architecture](../database/architecture.md)

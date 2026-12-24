@@ -19,3 +19,4 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - SQLite connection management, XDG paths, and integrity checks.
 - Versioned schema migrations with pre-migration backups.
 - SQLite unit of work and parameterized repository helper.
+- Transactional integrity tests and database architecture documentation.
