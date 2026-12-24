@@ -21,3 +21,4 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - SQLite unit of work and parameterized repository helper.
 - Transactional integrity tests and database architecture documentation.
 - Database initialization on application startup.
+- Account domain model with archive and restore rules.
