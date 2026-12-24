@@ -6,7 +6,7 @@ flow helps you understand how much money you have, what you earn and spend, what
 
 ## Status
 
-Phase 0 is complete: the project, tooling, CI, and a minimal desktop window are in place. The application is not yet ready for daily financial use.
+The desktop app can manage accounts and the transaction ledger. Budgets, calendar, debts, and reports are not in the window yet.
 
 ## Features planned
 
@@ -52,11 +52,11 @@ tests/              Automated tests
 docs/               Architecture, ADRs, and development notes
 ```
 
-Domain, application, and infrastructure packages will be added in later phases. See `docs/architecture/overview.md`.
+See `docs/architecture/overview.md` for the layering and bounded contexts.
 
 ## Data location
 
-When persistence is implemented, flow will store data using XDG conventions:
+flow stores data using XDG conventions:
 
 - Data: `~/.local/share/flow/`
 - Configuration: `~/.config/flow/`

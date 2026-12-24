@@ -27,3 +27,6 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - Transaction persistence and income, expense, deposit, and withdrawal use cases.
 - Atomic account transfers that do not count as income or expense.
 - Transaction edits, voids, history, and ledger audit records.
+- Dark mode as the default desktop display theme.
+- Desktop shell with overview, accounts, transactions, and settings.
+- Persistent theme and default currency settings.

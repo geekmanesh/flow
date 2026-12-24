@@ -9,6 +9,7 @@ from typing import Self
 from flow.core.errors import DatabaseError
 from flow.infrastructure.database.repositories.accounts import SqliteAccountRepository
 from flow.infrastructure.database.repositories.base import SqliteRepository
+from flow.infrastructure.database.repositories.settings import SqliteSettingsRepository
 from flow.infrastructure.database.repositories.transactions import SqliteTransactionRepository
 
 
@@ -20,6 +21,7 @@ class SqliteUnitOfWork:
         self._repository = SqliteRepository(connection)
         self._accounts = SqliteAccountRepository(connection)
         self._transactions = SqliteTransactionRepository(connection)
+        self._settings = SqliteSettingsRepository(connection)
         self._active = False
         self._committed = False
 
@@ -38,6 +40,10 @@ class SqliteUnitOfWork:
     @property
     def transactions(self) -> SqliteTransactionRepository:
         return self._transactions
+
+    @property
+    def settings(self) -> SqliteSettingsRepository:
+        return self._settings
 
     def __enter__(self) -> Self:
         if self._active:

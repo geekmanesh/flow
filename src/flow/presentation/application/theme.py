@@ -1,0 +1,69 @@
+"""Apply light, dark, or system appearance."""
+
+from __future__ import annotations
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QGuiApplication, QPalette
+from PySide6.QtWidgets import QApplication
+
+from flow.application.settings.use_cases import THEME_DARK, THEME_LIGHT, THEME_SYSTEM
+from flow.presentation.design.stylesheet import build_stylesheet
+from flow.presentation.design.tokens import DARK, LIGHT, ThemeTokens
+
+
+def resolve_theme(mode: str) -> ThemeTokens:
+    """Return the concrete theme for a stored mode."""
+    if mode == THEME_LIGHT:
+        return LIGHT
+    if mode == THEME_SYSTEM:
+        scheme = QGuiApplication.styleHints().colorScheme()
+        if scheme == Qt.ColorScheme.Light:
+            return LIGHT
+        return DARK
+    return DARK
+
+
+def apply_theme(application: QApplication, mode: str = THEME_DARK) -> ThemeTokens:
+    """Apply palette, color scheme, and stylesheet for ``mode``."""
+    tokens = resolve_theme(mode)
+    application.setStyle("Fusion")
+    if tokens.name == "light":
+        application.styleHints().setColorScheme(Qt.ColorScheme.Light)
+    else:
+        application.styleHints().setColorScheme(Qt.ColorScheme.Dark)
+    application.setPalette(_palette(tokens))
+    application.setStyleSheet(build_stylesheet(tokens))
+    return tokens
+
+
+def apply_dark_theme(application: QApplication) -> None:
+    """Apply the default dark theme."""
+    apply_theme(application, THEME_DARK)
+
+
+def _palette(tokens: ThemeTokens) -> QPalette:
+    palette = QPalette()
+    window = QColor(tokens.background)
+    text = QColor(tokens.text)
+    base = QColor(tokens.input)
+    button = QColor(tokens.surface_alt)
+    highlight = QColor(tokens.accent)
+    muted = QColor(tokens.text_muted)
+    palette.setColor(QPalette.ColorRole.Window, window)
+    palette.setColor(QPalette.ColorRole.WindowText, text)
+    palette.setColor(QPalette.ColorRole.Base, base)
+    palette.setColor(QPalette.ColorRole.AlternateBase, QColor(tokens.surface_alt))
+    palette.setColor(QPalette.ColorRole.ToolTipBase, QColor(tokens.surface))
+    palette.setColor(QPalette.ColorRole.ToolTipText, text)
+    palette.setColor(QPalette.ColorRole.Text, text)
+    palette.setColor(QPalette.ColorRole.Button, button)
+    palette.setColor(QPalette.ColorRole.ButtonText, text)
+    palette.setColor(QPalette.ColorRole.BrightText, QColor(tokens.danger))
+    palette.setColor(QPalette.ColorRole.Link, highlight)
+    palette.setColor(QPalette.ColorRole.Highlight, highlight)
+    palette.setColor(QPalette.ColorRole.HighlightedText, QColor(tokens.accent_text))
+    palette.setColor(QPalette.ColorRole.PlaceholderText, muted)
+    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText, muted)
+    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, muted)
+    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ButtonText, muted)
+    return palette

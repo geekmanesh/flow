@@ -142,6 +142,15 @@ class TransactionService:
             transactions = uow.transactions.list(account_id=account.id, include_voided=True)
             return account_balance(account, transactions)
 
+    def list_balances(self, *, include_archived: bool = False) -> list[tuple[Account, Money]]:
+        with self._uow_factory() as uow:
+            accounts = uow.accounts.list(include_archived=include_archived)
+            balances: list[tuple[Account, Money]] = []
+            for account in accounts:
+                transactions = uow.transactions.list(account_id=account.id, include_voided=True)
+                balances.append((account, account_balance(account, transactions)))
+            return balances
+
     def history(
         self,
         *,

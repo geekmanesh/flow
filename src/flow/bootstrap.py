@@ -12,8 +12,15 @@ from collections.abc import Sequence
 from PySide6.QtWidgets import QApplication
 
 from flow import __version__
+from flow.application.accounts.use_cases import AccountService
+from flow.application.settings.use_cases import SettingsService
+from flow.application.transactions.use_cases import TransactionService
+from flow.core.clock import SystemClock
+from flow.infrastructure.database.factory import sqlite_uow_factory
 from flow.infrastructure.database.initialize import initialize_storage
+from flow.presentation.application.theme import apply_dark_theme, apply_theme
 from flow.presentation.application.window import MainWindow
+from flow.presentation.context import AppContext
 
 
 def create_application(argv: Sequence[str] | None = None) -> QApplication:
@@ -30,6 +37,7 @@ def create_application(argv: Sequence[str] | None = None) -> QApplication:
     application.setOrganizationName("flow")
     application.setApplicationVersion(__version__)
     application.setDesktopFileName("flow")
+    apply_dark_theme(application)
     return application
 
 
@@ -38,7 +46,22 @@ def run(argv: Sequence[str] | None = None) -> int:
     application = create_application(argv)
     storage = initialize_storage()
     try:
-        window = MainWindow()
+        factory = sqlite_uow_factory(storage.connection)
+        clock = SystemClock()
+        settings = SettingsService(factory)
+        apply_theme(application, settings.theme())
+
+        def reapply(mode: str) -> None:
+            apply_theme(application, mode)
+
+        window = MainWindow(
+            AppContext(
+                accounts=AccountService(factory, clock),
+                transactions=TransactionService(factory, clock),
+                settings=settings,
+                apply_theme=reapply,
+            )
+        )
         window.show()
         return application.exec()
     finally:
