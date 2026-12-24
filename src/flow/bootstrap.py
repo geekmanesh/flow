@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from PySide6.QtWidgets import QApplication
 
 from flow import __version__
+from flow.infrastructure.database.initialize import initialize_storage
 from flow.presentation.application.window import MainWindow
 
 
@@ -35,6 +36,10 @@ def create_application(argv: Sequence[str] | None = None) -> QApplication:
 def run(argv: Sequence[str] | None = None) -> int:
     """Create the main window and run the desktop application."""
     application = create_application(argv)
-    window = MainWindow()
-    window.show()
-    return application.exec()
+    storage = initialize_storage()
+    try:
+        window = MainWindow()
+        window.show()
+        return application.exec()
+    finally:
+        storage.close()

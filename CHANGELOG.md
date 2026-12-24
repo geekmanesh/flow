@@ -20,3 +20,4 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - Versioned schema migrations with pre-migration backups.
 - SQLite unit of work and parameterized repository helper.
 - Transactional integrity tests and database architecture documentation.
+- Database initialization on application startup.

@@ -14,6 +14,8 @@ Every connection:
 
 Tests use temporary databases. They never open the user's real data file.
 
+`FLOW_DATA_DIR`, `FLOW_CONFIG_DIR`, and `FLOW_CACHE_DIR` override the XDG locations. Automated tests set those variables so they cannot touch a real user database.
+
 ## Migrations
 
 Schema changes are versioned. On startup the application:
