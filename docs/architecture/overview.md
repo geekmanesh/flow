@@ -40,7 +40,7 @@ Contexts communicate through application use cases and identifiers, not by reach
 
 ## Current implementation
 
-Phase 0 provides the package layout, tooling, CI, and a minimal Qt window. Persistence and the financial domain begin in later phases.
+The shared kernel provides entity identity, domain events, error types, a clock port, repository ports, and a unit-of-work port. Architecture boundary tests enforce the import rules. Persistence and account aggregates begin in later phases.
 
 ## Related documents
 

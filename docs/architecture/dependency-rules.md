@@ -22,7 +22,7 @@ These rules keep financial logic testable without Qt or a real user database.
 
 ## Enforcement
 
-Later phases will add automated import tests that fail if these boundaries are crossed. Until those tests exist, reviews must reject violations.
+`tests/unit/test_architecture_boundaries.py` fails if a layer imports a forbidden module. Reviews must still reject business logic that leaks into presentation even when imports remain legal.
 
 ## Why this matters
 
