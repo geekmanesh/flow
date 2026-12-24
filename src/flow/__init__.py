@@ -4,5 +4,7 @@ __version__ = "0.1.0"
 
 
 def main() -> None:
-    """Temporary entry point used until the desktop shell is wired."""
-    print(f"flow {__version__}")
+    """Launch the flow desktop application."""
+    from flow.main import main as run
+
+    run()
