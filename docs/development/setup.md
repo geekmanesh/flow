@@ -1,0 +1,44 @@
+# Development setup
+
+## Requirements
+
+- Debian 13 or another Linux system with Python 3.12+
+- [uv](https://docs.astral.sh/uv/)
+- A graphical session for launching the desktop window
+
+## Install
+
+```bash
+git clone git@github.com:geekmanesh/flow.git
+cd flow
+uv sync
+```
+
+## Run
+
+```bash
+uv run flow
+```
+
+## Test
+
+```bash
+uv run pytest
+```
+
+Qt tests use the offscreen platform plugin when `QT_QPA_PLATFORM=offscreen` is set. `tests/conftest.py` sets that default for automated runs.
+
+## Quality
+
+```bash
+uv run ruff check src tests
+uv run ruff format src tests
+uv run mypy
+```
+
+## Branches
+
+- `main`: stable
+- `develop`: integration
+- `feature/*`: features
+- `fix/*`: bug fixes
