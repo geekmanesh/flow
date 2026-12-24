@@ -23,3 +23,4 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - Database initialization on application startup.
 - Account domain model with archive and restore rules.
 - Account persistence, migration, and create/update/archive use cases.
+- Transaction domain with ledger-derived account balances.
