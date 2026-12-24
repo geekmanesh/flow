@@ -43,7 +43,13 @@ Version 2 creates:
 
 - `accounts`
 
-Ledger tables arrive with the transaction model. Indexes are added with the tables they serve.
+Version 3 creates:
+
+- `transactions`
+- `transaction_tags`
+- `ledger_audit`
+
+Indexes are added with the tables they serve.
 
 ## Backups
 

@@ -24,3 +24,4 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - Account domain model with archive and restore rules.
 - Account persistence, migration, and create/update/archive use cases.
 - Transaction domain with ledger-derived account balances.
+- Transaction persistence and income, expense, deposit, and withdrawal use cases.
