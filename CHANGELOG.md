@@ -15,3 +15,4 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - Initial architecture documentation and ADRs.
 - Domain foundation: identity, errors, events, repository and unit-of-work ports.
 - Money and currency value objects using integer minor units.
+- Property-based tests for monetary arithmetic and currency safety.
