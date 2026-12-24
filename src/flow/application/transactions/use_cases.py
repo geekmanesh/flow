@@ -8,6 +8,7 @@ from flow.application.transactions.commands import (
     DepositCommand,
     RecordExpenseCommand,
     RecordIncomeCommand,
+    TransferCommand,
     WithdrawCommand,
 )
 from flow.application.transactions.ports import LedgerUnitOfWork, LedgerUnitOfWorkFactory
@@ -15,6 +16,7 @@ from flow.core.clock import Clock
 from flow.core.errors import InvariantViolation, NotFoundError
 from flow.core.identity import EntityId
 from flow.domain.accounts import Account
+from flow.domain.errors import CurrencyMismatchError
 from flow.domain.money import Money
 from flow.domain.transactions import (
     LedgerTransaction,
@@ -24,7 +26,7 @@ from flow.domain.transactions import (
 
 
 class TransactionService:
-    """Post income, expenses, deposits, and withdrawals."""
+    """Post income, expenses, deposits, withdrawals, and transfers."""
 
     def __init__(self, uow_factory: LedgerUnitOfWorkFactory, clock: Clock) -> None:
         self._uow_factory = uow_factory
@@ -69,6 +71,26 @@ class TransactionService:
             notes=command.notes,
             transaction_type=TransactionType.WITHDRAWAL,
         )
+
+    def transfer(self, command: TransferCommand) -> LedgerTransaction:
+        with self._uow_factory() as uow:
+            source = _require_active_account(uow, command.source_account_id)
+            destination = _require_active_account(uow, command.destination_account_id)
+            if source.currency != destination.currency:
+                raise CurrencyMismatchError("Transfer accounts must use the same currency.")
+            transaction = LedgerTransaction.post(
+                transaction_type=TransactionType.TRANSFER,
+                amount=Money.from_major(command.amount_major, source.currency),
+                source_account_id=source.id,
+                destination_account_id=destination.id,
+                occurred_on=command.occurred_on,
+                created_at=self._clock.now(),
+                description=command.description,
+                notes=command.notes,
+            )
+            uow.transactions.add(transaction)
+            uow.commit()
+            return transaction
 
     def balance(self, account_id: str) -> Money:
         with self._uow_factory() as uow:

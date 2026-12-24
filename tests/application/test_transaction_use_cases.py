@@ -10,13 +10,14 @@ from flow.application.transactions.commands import (
     DepositCommand,
     RecordExpenseCommand,
     RecordIncomeCommand,
+    TransferCommand,
     WithdrawCommand,
 )
 from flow.application.transactions.use_cases import TransactionService
 from flow.core.clock import SystemClock
-from flow.core.errors import InvariantViolation, NotFoundError
+from flow.core.errors import InvariantViolation, NotFoundError, ValidationError
 from flow.domain.accounts import AccountType
-from flow.domain.errors import InvalidMoneyError
+from flow.domain.errors import CurrencyMismatchError, InvalidMoneyError
 from flow.domain.transactions import TransactionType
 from flow.infrastructure.database.connection import close, connect
 from flow.infrastructure.database.factory import sqlite_uow_factory
@@ -31,13 +32,19 @@ def _services(tmp_path: Path) -> tuple[sqlite3.Connection, AccountService, Trans
     return connection, AccountService(factory, clock), TransactionService(factory, clock)
 
 
-def _open_account(accounts: AccountService, name: str = "Cash") -> str:
+def _open_account(
+    accounts: AccountService,
+    name: str = "Cash",
+    *,
+    currency_code: str = "USD",
+    opening_balance_major: str = "100.00",
+) -> str:
     created = accounts.create(
         CreateAccountCommand(
             name=name,
             account_type=AccountType.CASH,
-            currency_code="USD",
-            opening_balance_major="100.00",
+            currency_code=currency_code,
+            opening_balance_major=opening_balance_major,
         )
     )
     return str(created.id)
@@ -199,5 +206,113 @@ def test_posted_transaction_writes_audit_record(tmp_path: Path) -> None:
         assert row[1] == str(posted.id)
         assert row[2] is None
         assert str(posted.id) in str(row[3])
+    finally:
+        close(connection)
+
+
+def test_transfer_moves_value_without_changing_total_wealth(tmp_path: Path) -> None:
+    connection, accounts, transactions = _services(tmp_path)
+    try:
+        cash_id = _open_account(accounts, "Cash", opening_balance_major="80.00")
+        bank_id = _open_account(accounts, "Bank", opening_balance_major="20.00")
+        transfer = transactions.transfer(
+            TransferCommand(
+                source_account_id=cash_id,
+                destination_account_id=bank_id,
+                amount_major="30.00",
+                occurred_on=date(2026, 3, 5),
+                description="Move to bank",
+            )
+        )
+        cash_balance = transactions.balance(cash_id)
+        bank_balance = transactions.balance(bank_id)
+        assert transfer.transaction_type is TransactionType.TRANSFER
+        assert transfer.counts_as_income is False
+        assert transfer.counts_as_expense is False
+        assert cash_balance.amount_minor == 5000
+        assert bank_balance.amount_minor == 5000
+        assert (cash_balance + bank_balance).amount_minor == 10000
+        assert len(transactions.history()) == 1
+    finally:
+        close(connection)
+
+
+def test_transfer_rejects_same_account(tmp_path: Path) -> None:
+    connection, accounts, transactions = _services(tmp_path)
+    try:
+        account_id = _open_account(accounts)
+        with pytest.raises(ValidationError, match="two different"):
+            transactions.transfer(
+                TransferCommand(
+                    source_account_id=account_id,
+                    destination_account_id=account_id,
+                    amount_major="10.00",
+                    occurred_on=date(2026, 3, 5),
+                )
+            )
+        assert transactions.history() == []
+        assert transactions.balance(account_id).amount_minor == 10000
+    finally:
+        close(connection)
+
+
+def test_transfer_rejects_currency_mismatch(tmp_path: Path) -> None:
+    connection, accounts, transactions = _services(tmp_path)
+    try:
+        usd_id = _open_account(accounts, "USD cash", currency_code="USD")
+        eur_id = _open_account(accounts, "EUR cash", currency_code="EUR")
+        with pytest.raises(CurrencyMismatchError, match="same currency"):
+            transactions.transfer(
+                TransferCommand(
+                    source_account_id=usd_id,
+                    destination_account_id=eur_id,
+                    amount_major="10.00",
+                    occurred_on=date(2026, 3, 5),
+                )
+            )
+        assert transactions.history() == []
+        assert transactions.balance(usd_id).amount_minor == 10000
+        assert transactions.balance(eur_id).amount_minor == 10000
+    finally:
+        close(connection)
+
+
+def test_transfer_missing_destination_does_not_post(tmp_path: Path) -> None:
+    connection, accounts, transactions = _services(tmp_path)
+    try:
+        source_id = _open_account(accounts, "Cash")
+        with pytest.raises(NotFoundError):
+            transactions.transfer(
+                TransferCommand(
+                    source_account_id=source_id,
+                    destination_account_id="00000000-0000-0000-0000-000000000001",
+                    amount_major="10.00",
+                    occurred_on=date(2026, 3, 5),
+                )
+            )
+        assert transactions.history() == []
+        assert transactions.balance(source_id).amount_minor == 10000
+    finally:
+        close(connection)
+
+
+def test_transfer_rejects_archived_account(tmp_path: Path) -> None:
+    connection, accounts, transactions = _services(tmp_path)
+    try:
+        source_id = _open_account(accounts, "Cash")
+        destination_id = _open_account(accounts, "Bank")
+        accounts.archive(destination_id)
+        with pytest.raises(InvariantViolation, match="Archived"):
+            transactions.transfer(
+                TransferCommand(
+                    source_account_id=source_id,
+                    destination_account_id=destination_id,
+                    amount_major="10.00",
+                    occurred_on=date(2026, 3, 5),
+                )
+            )
+        assert transactions.history() == []
+        assert transactions.balance(source_id).amount_minor == 10000
+        assert transactions.balance(destination_id).amount_minor == 10000
     finally:
         close(connection)
