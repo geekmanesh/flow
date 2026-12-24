@@ -18,3 +18,4 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - Property-based tests for monetary arithmetic and currency safety.
 - SQLite connection management, XDG paths, and integrity checks.
 - Versioned schema migrations with pre-migration backups.
+- SQLite unit of work and parameterized repository helper.
