@@ -11,6 +11,7 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Automatic GitHub releases from Conventional Commits on `main`.
 - Linux `.deb` and `.AppImage` packages for GitHub releases.
 - GitHub Actions CI on Linux, plus tagged desktop releases.
 - Project initialization with uv, Ruff, pytest, mypy, and pre-commit.

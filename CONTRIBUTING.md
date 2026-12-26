@@ -2,7 +2,7 @@
 
 flow is an offline personal finance application. Correctness of money, balances, and history takes priority over visual polish.
 
-GitHub (`geekmanesh/flow`) is the only remote repository. Use GitHub for clones, pull requests, CI, tags, and releases. flow supports Linux only.
+GitHub (`geekmanesh/flow`) is the only remote repository. Use GitHub for clones, pull requests, CI, and releases. flow supports Linux only. A push to `main` publishes a release when Conventional Commits require a new version.
 
 ## Setup
 

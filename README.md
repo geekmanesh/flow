@@ -68,7 +68,7 @@ Local SQLite storage is not encrypted.
 
 ## Releases
 
-GitHub Actions publishes Linux desktop builds, including `.deb` and `.AppImage` packages, when a `v*` tag is pushed. See `docs/development/release.md`.
+A push to `main` runs GitHub Actions. When Conventional Commits require a new version, the workflow bumps the version, tags the release, and publishes Linux desktop builds, including `.deb` and `.AppImage` packages. See `docs/development/release.md`.
 
 ## License
 

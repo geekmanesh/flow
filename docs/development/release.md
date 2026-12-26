@@ -1,34 +1,32 @@
 # Release and GitHub CI/CD
 
-flow uses GitHub as its only remote repository. GitHub Actions runs Linux quality checks and tagged Linux releases, and PyInstaller builds the desktop packages.
+flow uses GitHub as its only remote repository. GitHub Actions runs Linux quality checks and publishes Linux releases from `main`.
 
 ## Pipeline
 
 | Trigger | What runs |
 | --- | --- |
 | Push or pull request | Ruff, mypy, and pytest on Linux. |
-| Tag `v*` | Quality checks, Python packages, frozen Linux desktop builds, plus `.deb` and `.AppImage` packages. Artifacts are attached to the GitHub release. |
+| Push to `main` | Quality checks, then an automatic release when Conventional Commits require a new version. |
 
-## Versioning
+A release needs no manual tag. After quality checks pass, the workflow:
 
-Create a release by tagging the commit on `main`:
-
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-The tag must match the version in `pyproject.toml` and `src/flow/__init__.py`. The first release is `v0.1.0`.
+1. Reads Conventional Commits since the latest `v*` tag.
+2. Bumps `pyproject.toml`, `src/flow/__init__.py`, and `CHANGELOG.md`.
+3. Commits the version change and pushes a matching `v*` tag.
+4. Builds the Python packages and Linux desktop artifacts for x86_64 and arm64.
+5. Publishes the GitHub release with those artifacts.
 
 Commit messages follow Conventional Commits:
 
 - `feat`: minor version
 - `fix` and `perf`: patch version
+- a breaking change: major version
 - other types do not create a release by themselves
 
 ## Desktop artifacts
 
-Tag workflows produce:
+Release workflows produce:
 
 - `flow-<version>-linux-x86_64.tar.gz`
 - `flow-<version>-linux-arm64.tar.gz`
