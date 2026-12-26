@@ -1,8 +1,9 @@
-"""User-facing error and confirmation helpers."""
+"""User-facing error, confirmation, and toast helpers."""
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QMessageBox, QWidget
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import QLabel, QMessageBox, QWidget
 
 from flow.core.errors import FlowError
 
@@ -25,3 +26,33 @@ def confirm(parent: QWidget, title: str, message: str) -> bool:
         QMessageBox.StandardButton.No,
     )
     return result == QMessageBox.StandardButton.Yes
+
+
+class Toast(QLabel):
+    """Transient confirmation that does not interrupt the current page."""
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.setObjectName("toast")
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.hide()
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.timeout.connect(self.hide)
+
+    def show_message(self, message: str) -> None:
+        self.setText(message)
+        self.adjustSize()
+        self._place()
+        self.show()
+        self.raise_()
+        self._timer.start(2400)
+
+    def _place(self) -> None:
+        parent = self.parentWidget()
+        if parent is None:
+            return
+        margin = 24
+        x = max(margin, (parent.width() - self.width()) // 2)
+        y = max(margin, parent.height() - self.height() - 48)
+        self.move(x, y)

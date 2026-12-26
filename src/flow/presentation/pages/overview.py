@@ -7,8 +7,6 @@ from collections.abc import Callable
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QGridLayout,
-    QHBoxLayout,
-    QHeaderView,
     QLabel,
     QTableWidget,
     QTableWidgetItem,
@@ -20,13 +18,20 @@ from flow.domain.accounts import Account
 from flow.domain.money import Money
 from flow.domain.transactions import LedgerTransaction
 from flow.presentation.components.widgets import (
+    data_table,
     empty_state,
     metric_card,
     page_header,
     styled_button,
 )
 from flow.presentation.context import AppContext
-from flow.presentation.formatters import account_type_label, format_money, transaction_type_label
+from flow.presentation.formatters import (
+    account_type_label,
+    amount_color,
+    format_date,
+    format_money,
+    transaction_type_label,
+)
 
 
 class OverviewPage(QWidget):
@@ -38,19 +43,24 @@ class OverviewPage(QWidget):
         self.setObjectName("pageOverview")
         self._account_handler: Callable[[], None] | None = None
         self._transaction_handler: Callable[[], None] | None = None
+        self._open_accounts: Callable[[], None] | None = None
+        self._open_transactions: Callable[[], None] | None = None
 
         self._new_account = styled_button("New account", "overviewNewAccount", kind="primary")
         self._new_transaction = styled_button("New transaction", "overviewNewTransaction")
-        header = page_header("Overview", "Balances come from the posted ledger.", self._new_account)
+        header = page_header(
+            "Overview",
+            "Balances come from the posted ledger.",
+            self._new_transaction,
+            self._new_account,
+        )
 
-        actions = QHBoxLayout()
-        actions.addStretch(1)
-        actions.addWidget(self._new_transaction)
-
-        self._metrics = QGridLayout()
+        self._metrics_host = QWidget()
+        self._metrics = QGridLayout(self._metrics_host)
+        self._metrics.setContentsMargins(0, 0, 0, 0)
         self._metrics.setSpacing(12)
-        self._accounts = _table("overviewAccounts", ["Account", "Type", "Balance"])
-        self._recent = _table("overviewRecent", ["Date", "Type", "Description", "Amount"])
+        self._accounts = data_table("overviewAccounts", ["Account", "Type", "Balance"])
+        self._recent = data_table("overviewRecent", ["Date", "Type", "Description", "Amount"])
 
         self._empty_create = styled_button(
             "Create first account",
@@ -67,42 +77,50 @@ class OverviewPage(QWidget):
         layout.setContentsMargins(28, 24, 28, 24)
         layout.setSpacing(16)
         layout.addWidget(header)
-        layout.addLayout(actions)
-        layout.addLayout(self._metrics)
+        layout.addWidget(self._metrics_host)
         self._accounts_label = QLabel("Accounts")
         layout.addWidget(self._accounts_label)
-        layout.addWidget(self._accounts, 1)
+        layout.addWidget(self._accounts)
         self._recent_label = QLabel("Recent activity")
         layout.addWidget(self._recent_label)
-        layout.addWidget(self._recent, 1)
+        layout.addWidget(self._recent)
         layout.addWidget(self._empty, 1)
+        layout.addStretch(1)
 
         self._new_account.clicked.connect(self._request_account)
         self._empty_create.clicked.connect(self._request_account)
         self._new_transaction.clicked.connect(self._request_transaction)
+        self._accounts.cellDoubleClicked.connect(self._open_account_row)
+        self._recent.cellDoubleClicked.connect(self._open_recent_row)
 
     def bind_actions(
         self,
         *,
         create_account: Callable[[], None],
         create_transaction: Callable[[], None],
+        open_accounts: Callable[[], None] | None = None,
+        open_transactions: Callable[[], None] | None = None,
     ) -> None:
         self._account_handler = create_account
         self._transaction_handler = create_transaction
+        self._open_accounts = open_accounts
+        self._open_transactions = open_transactions
 
     def refresh(self) -> None:
         balances = self._context.transactions.list_balances()
         history = list(reversed(self._context.transactions.history()))
         has_accounts = bool(balances)
         self._empty.setVisible(not has_accounts)
+        self._metrics_host.setVisible(has_accounts)
         self._accounts.setVisible(has_accounts)
         self._recent.setVisible(has_accounts)
         self._accounts_label.setVisible(has_accounts)
         self._recent_label.setVisible(has_accounts)
         self._new_transaction.setEnabled(has_accounts)
-        self._fill_metrics(balances)
-        self._fill_accounts(balances)
-        self._fill_recent(history[:8])
+        if has_accounts:
+            self._fill_metrics(balances)
+            self._fill_accounts(balances)
+            self._fill_recent(history[:8])
 
     def _fill_metrics(self, balances: list[tuple[Account, Money]]) -> None:
         while self._metrics.count():
@@ -118,9 +136,6 @@ class OverviewPage(QWidget):
         for _account, balance in balances:
             current = totals.get(balance.currency.code)
             totals[balance.currency.code] = balance if current is None else current + balance
-        if not totals:
-            self._metrics.addWidget(metric_card("Total balance", "—", "overviewTotal"), 0, 0)
-            return
         for index, (code, total) in enumerate(sorted(totals.items())):
             card = metric_card(f"Total {code}", format_money(total), f"overviewTotal{code}")
             self._metrics.addWidget(card, 0, index)
@@ -134,18 +149,30 @@ class OverviewPage(QWidget):
             item = QTableWidgetItem(format_money(balance))
             item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             self._accounts.setItem(row, 2, item)
+        header = self._accounts.horizontalHeaderItem(2)
+        if header is not None:
+            header.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        _fit_table(self._accounts)
 
     def _fill_recent(self, history: list[LedgerTransaction]) -> None:
         self._recent.setRowCount(len(history))
+        tokens = self._context.theme_tokens()
         for row, transaction in enumerate(history):
-            self._recent.setItem(row, 0, QTableWidgetItem(transaction.occurred_on.isoformat()))
+            self._recent.setItem(row, 0, QTableWidgetItem(format_date(transaction.occurred_on)))
             self._recent.setItem(
                 row,
                 1,
                 QTableWidgetItem(transaction_type_label(transaction.transaction_type)),
             )
             self._recent.setItem(row, 2, QTableWidgetItem(transaction.description or "—"))
-            self._recent.setItem(row, 3, QTableWidgetItem(format_money(transaction.amount)))
+            amount = QTableWidgetItem(format_money(transaction.amount))
+            amount.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            amount.setForeground(amount_color(transaction, tokens))
+            self._recent.setItem(row, 3, amount)
+        header = self._recent.horizontalHeaderItem(3)
+        if header is not None:
+            header.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        _fit_table(self._recent)
 
     def _request_account(self) -> None:
         if self._account_handler is not None:
@@ -155,15 +182,18 @@ class OverviewPage(QWidget):
         if self._transaction_handler is not None:
             self._transaction_handler()
 
+    def _open_account_row(self, _row: int, _column: int) -> None:
+        if self._open_accounts is not None:
+            self._open_accounts()
 
-def _table(object_name: str, headers: list[str]) -> QTableWidget:
-    table = QTableWidget(0, len(headers))
-    table.setObjectName(object_name)
-    table.setHorizontalHeaderLabels(headers)
-    table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-    table.verticalHeader().setVisible(False)
-    table.setMinimumHeight(180)
-    table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-    table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-    table.setAlternatingRowColors(True)
-    return table
+    def _open_recent_row(self, _row: int, _column: int) -> None:
+        if self._open_transactions is not None:
+            self._open_transactions()
+
+
+def _fit_table(table: QTableWidget) -> None:
+    rows = max(table.rowCount(), 3)
+    header = max(table.horizontalHeader().height(), 36)
+    row_height = table.verticalHeader().defaultSectionSize()
+    table.setMinimumHeight(header + rows * row_height + 12)
+    table.setMaximumHeight(header + max(table.rowCount(), 1) * row_height + 12)

@@ -3,8 +3,17 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import QDate
 from PySide6.QtGui import QPalette
-from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QTableWidget, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QDateEdit,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QTableWidget,
+    QWidget,
+)
 from pytestqt.qtbot import QtBot
 
 from flow.application.accounts.commands import CreateAccountCommand
@@ -18,7 +27,7 @@ from flow.domain.accounts import AccountType
 from flow.infrastructure.database.connection import close, connect
 from flow.infrastructure.database.factory import sqlite_uow_factory
 from flow.infrastructure.database.migrations.runner import apply_migrations
-from flow.presentation.application.theme import apply_theme
+from flow.presentation.application.theme import apply_theme, current_tokens
 from flow.presentation.application.window import MainWindow
 from flow.presentation.context import AppContext
 
@@ -46,6 +55,9 @@ def test_main_window_shows_navigation_shell(qtbot: QtBot, tmp_path: Path) -> Non
         empty = overview.findChild(QLabel, "emptyTitle")
         assert empty is not None
         assert empty.text() == "Start with an account"
+        assert window.findChild(QWidget, "overviewTotal") is None
+        assert window.findChild(QLineEdit, "globalSearch") is not None
+        assert window.findChild(QPushButton, "collapseSidebar") is not None
     finally:
         close(connection)
 
@@ -108,6 +120,69 @@ def test_accounts_and_transactions_appear_in_the_shell(qtbot: QtBot, tmp_path: P
         assert transactions.rowCount() == 1
         assert transactions.item(0, 3) is not None
         assert transactions.item(0, 3).text() == "Groceries"
+        assert transactions.item(0, 0) is not None
+        assert transactions.item(0, 0).text() == "03 Mar 2026"
+        assert transactions.item(0, 4) is not None
+        assert transactions.item(0, 4).text() == "12.50 USD"
+
+        window._transactions._all_dates.setChecked(False)
+        start = window.findChild(QDateEdit, "transactionStart")
+        end = window.findChild(QDateEdit, "transactionEnd")
+        assert start is not None
+        assert end is not None
+        start.setDate(QDate(2026, 4, 1))
+        end.setDate(QDate(2026, 4, 30))
+        assert transactions.rowCount() == 0
+        heading = window._transactions.findChild(QLabel, "emptyTitle")
+        assert heading is not None
+        assert heading.text() == "No matching transactions"
+
+        window._transactions._all_dates.setChecked(True)
+        assert transactions.rowCount() == 1
+    finally:
+        close(connection)
+
+
+@pytest.mark.ui
+def test_account_dialog_keeps_invalid_input_open(qtbot: QtBot, tmp_path: Path) -> None:
+    from flow.presentation.dialogs.account_dialog import AccountDialog
+
+    create_application(["flow"])
+    connection, window, _context = build_window(tmp_path)
+    try:
+        qtbot.addWidget(window)
+        window.show()
+        dialog = AccountDialog(window, default_currency="USD")
+        qtbot.addWidget(dialog)
+        dialog.show()
+        name = dialog.findChild(QLineEdit, "accountName")
+        assert name is not None
+        name.setText("")
+        dialog.accept()
+        assert dialog.isVisible()
+        error = dialog.findChild(QLabel, "formError")
+        assert error is not None
+        assert error.isVisible()
+        assert error.text() == "Enter an account name."
+    finally:
+        close(connection)
+
+
+@pytest.mark.ui
+def test_sidebar_collapses(qtbot: QtBot, tmp_path: Path) -> None:
+    create_application(["flow"])
+    connection, window, _context = build_window(tmp_path)
+    try:
+        qtbot.addWidget(window)
+        window.show()
+        sidebar = window.findChild(QWidget, "sidebar")
+        assert sidebar is not None
+        assert sidebar.width() == 220
+        window.toggle_sidebar()
+        assert sidebar.width() == 72
+        nav = window.findChild(QPushButton, "navOverview")
+        assert nav is not None
+        assert nav.text() == "O"
     finally:
         close(connection)
 
@@ -132,5 +207,6 @@ def build_window(tmp_path: Path) -> tuple[sqlite3.Connection, MainWindow, AppCon
         transactions=TransactionService(factory, clock),
         settings=settings,
         apply_theme=reapply,
+        theme_tokens=current_tokens,
     )
     return connection, MainWindow(context), context

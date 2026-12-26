@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QFormLayout,
+    QLabel,
     QLineEdit,
     QPlainTextEdit,
     QVBoxLayout,
@@ -14,8 +15,10 @@ from PySide6.QtWidgets import (
 )
 
 from flow.application.accounts.commands import CreateAccountCommand, UpdateAccountCommand
+from flow.core.errors import FlowError
 from flow.domain.accounts import Account, AccountType
-from flow.domain.currency import registered_currency_codes
+from flow.domain.currency import Currency, registered_currency_codes
+from flow.domain.money import Money
 from flow.presentation.formatters import ACCOUNT_TYPE_LABELS
 
 
@@ -32,7 +35,7 @@ class AccountDialog(QDialog):
         super().__init__(parent)
         self._account = account
         self.setWindowTitle("Edit account" if account is not None else "New account")
-        self.setMinimumWidth(420)
+        self.setMinimumWidth(460)
 
         self._name = QLineEdit()
         self._name.setObjectName("accountName")
@@ -51,6 +54,10 @@ class AccountDialog(QDialog):
         self._description = QPlainTextEdit()
         self._description.setObjectName("accountDescription")
         self._description.setFixedHeight(80)
+        self._error = QLabel()
+        self._error.setObjectName("formError")
+        self._error.setWordWrap(True)
+        self._error.hide()
 
         if account is None:
             index = self._currency.findData(default_currency)
@@ -72,6 +79,7 @@ class AccountDialog(QDialog):
             self._opening.setEnabled(False)
 
         form = QFormLayout()
+        form.setSpacing(10)
         form.addRow("Name", self._name)
         form.addRow("Type", self._type)
         form.addRow("Currency", self._currency)
@@ -85,8 +93,20 @@ class AccountDialog(QDialog):
         buttons.rejected.connect(self.reject)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(14)
         layout.addLayout(form)
+        layout.addWidget(self._error)
         layout.addWidget(buttons)
+        self._name.setFocus()
+
+    def accept(self) -> None:
+        error = self._validation_error()
+        if error is not None:
+            self._error.setText(error)
+            self._error.show()
+            return
+        super().accept()
 
     def create_command(self) -> CreateAccountCommand:
         account_type = self._type.currentData()
@@ -108,3 +128,18 @@ class AccountDialog(QDialog):
             name=self._name.text(),
             description=self._description.toPlainText(),
         )
+
+    def _validation_error(self) -> str | None:
+        name = self._name.text().strip()
+        if not name:
+            return "Enter an account name."
+        if len(name) > 80:
+            return "Account name must be 80 characters or fewer."
+        if self._account is not None:
+            return None
+        try:
+            currency = Currency.from_code(str(self._currency.currentData()))
+            Money.from_major(self._opening.text().strip() or "0", currency)
+        except FlowError as exc:
+            return str(exc)
+        return None

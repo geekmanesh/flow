@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+from datetime import date, datetime
+
+from PySide6.QtGui import QColor
+
 from flow.domain.accounts import AccountType
 from flow.domain.money import Money
-from flow.domain.transactions import TransactionStatus, TransactionType
+from flow.domain.transactions import LedgerTransaction, TransactionStatus, TransactionType
+from flow.presentation.design.tokens import ThemeTokens
 
 ACCOUNT_TYPE_LABELS = {
     AccountType.CASH: "Cash",
@@ -26,6 +31,17 @@ TRANSACTION_TYPE_LABELS = {
     TransactionType.ADJUSTMENT: "Adjustment",
 }
 
+_INFLOW_TYPES = {
+    TransactionType.INCOME,
+    TransactionType.DEPOSIT,
+    TransactionType.DEBT_COLLECTION,
+}
+_OUTFLOW_TYPES = {
+    TransactionType.EXPENSE,
+    TransactionType.WITHDRAWAL,
+    TransactionType.DEBT_REPAYMENT,
+}
+
 
 def account_type_label(account_type: AccountType) -> str:
     return ACCOUNT_TYPE_LABELS[account_type]
@@ -42,4 +58,41 @@ def status_label(status: TransactionStatus) -> str:
 
 
 def format_money(amount: Money) -> str:
-    return amount.format()
+    """Return a grouped display amount such as ``1,500.00 USD``."""
+    major = amount.to_major()
+    grouped = f"{major:,.{amount.currency.minor_units}f}"
+    return f"{grouped} {amount.currency.code}"
+
+
+_MONTHS = (
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+)
+
+
+def format_date(value: date) -> str:
+    return f"{value.day:02d} {_MONTHS[value.month - 1]} {value.year}"
+
+
+def format_datetime(value: datetime) -> str:
+    return f"{format_date(value.date())}, {value.hour:02d}:{value.minute:02d}"
+
+
+def amount_color(transaction: LedgerTransaction, tokens: ThemeTokens) -> QColor:
+    if transaction.status is TransactionStatus.VOIDED:
+        return QColor(tokens.text_muted)
+    if transaction.transaction_type in _INFLOW_TYPES:
+        return QColor(tokens.success)
+    if transaction.transaction_type in _OUTFLOW_TYPES:
+        return QColor(tokens.danger)
+    return QColor(tokens.text)

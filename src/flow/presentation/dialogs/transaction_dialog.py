@@ -26,7 +26,9 @@ from flow.application.transactions.commands import (
     TransferCommand,
     WithdrawCommand,
 )
+from flow.core.errors import FlowError
 from flow.domain.accounts import Account
+from flow.domain.money import Money
 from flow.domain.transactions import LedgerTransaction, TransactionType
 from flow.presentation.formatters import TRANSACTION_TYPE_LABELS
 
@@ -50,10 +52,10 @@ class TransactionDialog(QDialog):
         transaction: LedgerTransaction | None = None,
     ) -> None:
         super().__init__(parent)
-        self._accounts = accounts
+        self._accounts = {str(account.id): account for account in accounts}
         self._transaction = transaction
         self.setWindowTitle("Edit transaction" if transaction is not None else "New transaction")
-        self.setMinimumWidth(460)
+        self.setMinimumWidth(480)
 
         self._type = QComboBox()
         self._type.setObjectName("transactionType")
@@ -73,18 +75,22 @@ class TransactionDialog(QDialog):
         self._date = QDateEdit()
         self._date.setObjectName("transactionDate")
         self._date.setCalendarPopup(True)
+        self._date.setDisplayFormat("dd MMM yyyy")
         self._date.setDate(QDate.currentDate())
         self._description = QLineEdit()
         self._description.setObjectName("transactionDescription")
         self._notes = QPlainTextEdit()
         self._notes.setObjectName("transactionNotes")
         self._notes.setFixedHeight(72)
+        self._error = QLabel()
+        self._error.setObjectName("formError")
+        self._error.setWordWrap(True)
+        self._error.hide()
 
         self._form = QFormLayout()
+        self._form.setSpacing(10)
         self._form.addRow("Type", self._type)
-        self._account_label_row = self._form.rowCount()
         self._form.addRow("Account", self._account)
-        self._destination_row = self._form.rowCount()
         self._form.addRow("To account", self._destination)
         self._form.addRow("Amount", self._amount)
         self._form.addRow("Date", self._date)
@@ -105,8 +111,20 @@ class TransactionDialog(QDialog):
         buttons.rejected.connect(self.reject)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(14)
         layout.addLayout(self._form)
+        layout.addWidget(self._error)
         layout.addWidget(buttons)
+        self._amount.setFocus()
+
+    def accept(self) -> None:
+        error = self._validation_error()
+        if error is not None:
+            self._error.setText(error)
+            self._error.show()
+            return
+        super().accept()
 
     def selected_type(self) -> TransactionType:
         value = self._type.currentData()
@@ -222,3 +240,24 @@ class TransactionDialog(QDialog):
         account_label = self._form.labelForField(self._account)
         if isinstance(account_label, QLabel):
             account_label.setText("From account" if is_transfer else "Account")
+
+    def _validation_error(self) -> str | None:
+        account = self._accounts.get(self._account_id())
+        if account is None:
+            return "Choose an account."
+        try:
+            amount = Money.from_major(self._amount.text().strip(), account.currency)
+        except FlowError as exc:
+            return str(exc)
+        if not amount.is_positive:
+            return "Amount must be greater than zero."
+        if self.selected_type() is TransactionType.TRANSFER:
+            destination_id = str(self._destination.currentData())
+            if destination_id == self._account_id():
+                return "Choose two different accounts for a transfer."
+            destination = self._accounts.get(destination_id)
+            if destination is None:
+                return "Choose a destination account."
+            if destination.currency != account.currency:
+                return "Transfers need two accounts in the same currency."
+        return None

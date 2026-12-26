@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import date
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
+    QDateEdit,
     QHBoxLayout,
-    QHeaderView,
-    QLineEdit,
-    QTableWidget,
+    QLabel,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
@@ -20,10 +21,23 @@ from flow.core.errors import ValidationError
 from flow.domain.accounts import Account
 from flow.domain.transactions import LedgerTransaction, TransactionStatus, TransactionType
 from flow.presentation.components.feedback import confirm, show_error
-from flow.presentation.components.widgets import empty_state, page_header, styled_button
+from flow.presentation.components.widgets import (
+    data_table,
+    empty_state,
+    page_header,
+    search_field,
+    styled_button,
+)
 from flow.presentation.context import AppContext
+from flow.presentation.dialogs.details import TransactionDetailsDialog
 from flow.presentation.dialogs.transaction_dialog import TransactionDialog
-from flow.presentation.formatters import format_money, status_label, transaction_type_label
+from flow.presentation.formatters import (
+    amount_color,
+    format_date,
+    format_money,
+    status_label,
+    transaction_type_label,
+)
 
 
 class TransactionsPage(QWidget):
@@ -33,7 +47,8 @@ class TransactionsPage(QWidget):
         super().__init__(parent)
         self._context = context
         self.setObjectName("pageTransactions")
-        self._changed: Callable[[], None] | None = None
+        self._changed: Callable[[str], None] | None = None
+        self._open_accounts: Callable[[], None] | None = None
         self._rows: list[LedgerTransaction] = []
         self._accounts: dict[str, Account] = {}
 
@@ -44,9 +59,7 @@ class TransactionsPage(QWidget):
             self._create,
         )
 
-        self._search = QLineEdit()
-        self._search.setObjectName("transactionSearch")
-        self._search.setPlaceholderText("Search description")
+        self._search = search_field("transactionSearch", "Search description or account")
         self._type_filter = QComboBox()
         self._type_filter.setObjectName("transactionTypeFilter")
         self._type_filter.addItem("All types", None)
@@ -60,28 +73,47 @@ class TransactionsPage(QWidget):
             self._type_filter.addItem(transaction_type_label(transaction_type), transaction_type)
         self._account_filter = QComboBox()
         self._account_filter.setObjectName("transactionAccountFilter")
+        self._all_dates = QCheckBox("All dates")
+        self._all_dates.setObjectName("transactionAllDates")
+        self._all_dates.setChecked(True)
+        self._start = QDateEdit()
+        self._start.setObjectName("transactionStart")
+        self._start.setCalendarPopup(True)
+        self._start.setDisplayFormat("dd MMM yyyy")
+        self._start.setDate(QDate.currentDate().addMonths(-1))
+        self._end = QDateEdit()
+        self._end.setObjectName("transactionEnd")
+        self._end.setCalendarPopup(True)
+        self._end.setDisplayFormat("dd MMM yyyy")
+        self._end.setDate(QDate.currentDate())
 
+        self._details = styled_button("Details", "transactionDetails")
         self._edit = styled_button("Edit", "editTransaction")
         self._void = styled_button("Void", "voidTransaction", kind="danger")
 
-        filters = QHBoxLayout()
-        filters.addWidget(self._search, 1)
-        filters.addWidget(self._type_filter)
-        filters.addWidget(self._account_filter)
-        filters.addWidget(self._edit)
-        filters.addWidget(self._void)
+        self._filters = QWidget()
+        filters = QVBoxLayout(self._filters)
+        filters.setContentsMargins(0, 0, 0, 0)
+        filters.setSpacing(10)
+        top = QHBoxLayout()
+        top.addWidget(self._search, 1)
+        top.addWidget(self._type_filter)
+        top.addWidget(self._account_filter)
+        top.addWidget(self._details)
+        top.addWidget(self._edit)
+        top.addWidget(self._void)
+        dates = QHBoxLayout()
+        dates.addWidget(self._all_dates)
+        dates.addWidget(self._start)
+        dates.addWidget(self._end)
+        dates.addStretch(1)
+        filters.addLayout(top)
+        filters.addLayout(dates)
 
-        self._table = QTableWidget(0, 6)
-        self._table.setObjectName("tableTransactions")
-        self._table.setHorizontalHeaderLabels(
-            ["Date", "Type", "Account", "Description", "Amount", "Status"]
+        self._table = data_table(
+            "tableTransactions",
+            ["Date", "Type", "Account", "Description", "Amount", "Status"],
         )
-        self._table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        self._table.verticalHeader().setVisible(False)
-        self._table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self._table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self._table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
-        self._table.setAlternatingRowColors(True)
 
         self._empty_create = styled_button(
             "Record transaction",
@@ -98,21 +130,33 @@ class TransactionsPage(QWidget):
         layout.setContentsMargins(28, 24, 28, 24)
         layout.setSpacing(16)
         layout.addWidget(header)
-        layout.addLayout(filters)
+        layout.addWidget(self._filters)
         layout.addWidget(self._table, 1)
         layout.addWidget(self._empty, 1)
 
         self._create.clicked.connect(self.create_transaction)
-        self._empty_create.clicked.connect(self.create_transaction)
+        self._empty_create.clicked.connect(self._empty_action)
+        self._details.clicked.connect(self.show_selected)
         self._edit.clicked.connect(self.edit_selected)
         self._void.clicked.connect(self.void_selected)
         self._search.textChanged.connect(self.refresh)
         self._type_filter.currentIndexChanged.connect(self.refresh)
         self._account_filter.currentIndexChanged.connect(self.refresh)
+        self._all_dates.toggled.connect(self._sync_date_filters)
+        self._start.dateChanged.connect(self.refresh)
+        self._end.dateChanged.connect(self.refresh)
         self._table.itemSelectionChanged.connect(self._sync_actions)
+        self._table.cellDoubleClicked.connect(self._open_row)
+        self._sync_date_filters()
 
-    def set_changed_handler(self, handler: Callable[[], None]) -> None:
+    def set_changed_handler(self, handler: Callable[[str], None]) -> None:
         self._changed = handler
+
+    def set_open_accounts_handler(self, handler: Callable[[], None]) -> None:
+        self._open_accounts = handler
+
+    def set_search(self, query: str) -> None:
+        self._search.setText(query)
 
     def refresh(self) -> None:
         accounts = self._context.accounts.list(include_archived=True)
@@ -121,19 +165,23 @@ class TransactionsPage(QWidget):
 
         transaction_type = self._type_filter.currentData()
         account_id = self._account_filter.currentData()
+        start, end = self._date_range()
         history = self._context.transactions.history(
             account_id=account_id if isinstance(account_id, str) else None,
             transaction_type=(
                 transaction_type if isinstance(transaction_type, TransactionType) else None
             ),
+            start=start,
+            end=end,
         )
         query = self._search.text().strip().lower()
         if query:
-            history = [item for item in history if query in item.description.lower()]
+            history = [item for item in history if self._matches(item, query)]
         self._rows = list(reversed(history))
+        tokens = self._context.theme_tokens()
         self._table.setRowCount(len(self._rows))
         for row, transaction in enumerate(self._rows):
-            self._table.setItem(row, 0, QTableWidgetItem(transaction.occurred_on.isoformat()))
+            self._table.setItem(row, 0, QTableWidgetItem(format_date(transaction.occurred_on)))
             self._table.setItem(
                 row,
                 1,
@@ -143,15 +191,22 @@ class TransactionsPage(QWidget):
             self._table.setItem(row, 3, QTableWidgetItem(transaction.description or "—"))
             amount = QTableWidgetItem(format_money(transaction.amount))
             amount.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            amount.setForeground(amount_color(transaction, tokens))
             self._table.setItem(row, 4, amount)
             self._table.setItem(row, 5, QTableWidgetItem(status_label(transaction.status)))
+        header = self._table.horizontalHeaderItem(4)
+        if header is not None:
+            header.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
         has_accounts = bool(self._context.accounts.list())
+        has_history = bool(self._context.transactions.history())
         has_rows = bool(self._rows)
         self._create.setEnabled(has_accounts)
         self._empty_create.setEnabled(has_accounts)
+        self._filters.setVisible(has_accounts)
         self._table.setVisible(has_rows)
         self._empty.setVisible(not has_rows)
+        self._set_empty_copy(has_history=has_history, has_accounts=has_accounts)
         self._sync_actions()
 
     def create_transaction(self) -> None:
@@ -167,7 +222,22 @@ class TransactionsPage(QWidget):
         except Exception as exc:
             show_error(self, exc)
             return
-        self._notify()
+        self._notify("Transaction recorded")
+
+    def show_selected(self) -> None:
+        transaction = self._selected()
+        if transaction is None:
+            return
+        dialog = TransactionDetailsDialog(
+            self,
+            transaction=transaction,
+            account_label=self._account_label(transaction),
+        )
+        dialog.exec()
+        if dialog.edit_requested:
+            self.edit_selected()
+        elif dialog.void_requested:
+            self.void_selected()
 
     def edit_selected(self) -> None:
         transaction = self._selected()
@@ -185,7 +255,7 @@ class TransactionsPage(QWidget):
         except Exception as exc:
             show_error(self, exc)
             return
-        self._notify()
+        self._notify("Transaction updated")
 
     def void_selected(self) -> None:
         transaction = self._selected()
@@ -202,7 +272,7 @@ class TransactionsPage(QWidget):
         except Exception as exc:
             show_error(self, exc)
             return
-        self._notify()
+        self._notify("Transaction voided")
 
     def _post(self, dialog: TransactionDialog) -> None:
         transaction_type = dialog.selected_type()
@@ -236,19 +306,85 @@ class TransactionsPage(QWidget):
         account = source or destination
         return account.name if account is not None else "—"
 
+    def _matches(self, transaction: LedgerTransaction, query: str) -> bool:
+        if query in transaction.description.lower() or query in transaction.notes.lower():
+            return True
+        return query in self._account_label(transaction).lower()
+
     def _selected(self) -> LedgerTransaction | None:
         row = self._table.currentRow()
         if row < 0 or row >= len(self._rows):
             return None
         return self._rows[row]
 
+    def _open_row(self, _row: int, _column: int) -> None:
+        self.show_selected()
+
     def _sync_actions(self) -> None:
         transaction = self._selected()
         posted = transaction is not None and transaction.status is TransactionStatus.POSTED
+        self._details.setEnabled(transaction is not None)
         self._edit.setEnabled(posted)
         self._void.setEnabled(posted)
 
-    def _notify(self) -> None:
+    def _sync_date_filters(self) -> None:
+        enabled = not self._all_dates.isChecked()
+        self._start.setVisible(enabled)
+        self._end.setVisible(enabled)
+        self._start.setEnabled(enabled)
+        self._end.setEnabled(enabled)
+        self.refresh()
+
+    def _date_range(self) -> tuple[date | None, date | None]:
+        if self._all_dates.isChecked():
+            return None, None
+        start = self._qdate(self._start.date())
+        end = self._qdate(self._end.date())
+        if start > end:
+            return end, start
+        return start, end
+
+    def _qdate(self, value: QDate) -> date:
+        return date(value.year(), value.month(), value.day())
+
+    def _empty_action(self) -> None:
+        if not self._context.accounts.list() and self._open_accounts is not None:
+            self._open_accounts()
+            return
+        self.create_transaction()
+
+    def _set_empty_copy(self, *, has_history: bool, has_accounts: bool) -> None:
+        heading = self._empty.findChild(QLabel, "emptyTitle")
+        detail = None
+        for child in self._empty.findChildren(QLabel):
+            if child.objectName() == "muted":
+                detail = child
+                break
+        if heading is None:
+            return
+        if not has_accounts:
+            heading.setText("Create an account first")
+            if detail is not None:
+                detail.setText("Transactions need an account before they can be recorded.")
+            self._empty_create.setText("Go to accounts")
+            self._empty_create.setEnabled(True)
+            self._empty_create.setVisible(True)
+            return
+        if has_history:
+            heading.setText("No matching transactions")
+            if detail is not None:
+                detail.setText("Try a different search, type, account, or date range.")
+            self._empty_create.setVisible(False)
+            return
+        heading.setText("No transactions yet")
+        if detail is not None:
+            detail.setText(
+                "Record income, expenses, deposits, withdrawals, or transfers between accounts."
+            )
+        self._empty_create.setText("Record transaction")
+        self._empty_create.setVisible(True)
+
+    def _notify(self, message: str) -> None:
         self.refresh()
         if self._changed is not None:
-            self._changed()
+            self._changed(message)

@@ -21,4 +21,4 @@ Work proceeds in phases. Each phase ends with working code, tests, documentation
 | 14 | Hardening |
 | 15 | Debian packaging and release |
 
-Phase 0 is complete. Phase 1 starts with the domain foundation and the money value object.
+The desktop shell and the account and transaction screens are in the application. Phase 6 starts with income and expenses.

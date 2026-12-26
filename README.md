@@ -6,7 +6,7 @@ flow helps you understand how much money you have, what you earn and spend, what
 
 ## Status
 
-The desktop app can manage accounts and the transaction ledger. Budgets, calendar, debts, and reports are not in the window yet.
+The desktop app can manage accounts and the transaction ledger: create and edit accounts, post and void transactions, search and filter activity, and switch between dark, light, and system themes. Budgets, calendar, debts, and reports are not in the window yet.
 
 ## Features planned
 

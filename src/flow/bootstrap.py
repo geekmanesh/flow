@@ -18,7 +18,7 @@ from flow.application.transactions.use_cases import TransactionService
 from flow.core.clock import SystemClock
 from flow.infrastructure.database.factory import sqlite_uow_factory
 from flow.infrastructure.database.initialize import initialize_storage
-from flow.presentation.application.theme import apply_dark_theme, apply_theme
+from flow.presentation.application.theme import apply_dark_theme, apply_theme, current_tokens
 from flow.presentation.application.window import MainWindow
 from flow.presentation.context import AppContext
 
@@ -60,6 +60,7 @@ def run(argv: Sequence[str] | None = None) -> int:
                 transactions=TransactionService(factory, clock),
                 settings=settings,
                 apply_theme=reapply,
+                theme_tokens=current_tokens,
             )
         )
         window.show()

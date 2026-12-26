@@ -25,6 +25,8 @@ class ThemeTokens:
     input: str
     hover: str
     selection: str
+    focus: str
+    overlay: str
 
 
 DARK = ThemeTokens(
@@ -44,6 +46,8 @@ DARK = ThemeTokens(
     input="#16191e",
     hover="#262b32",
     selection="#243044",
+    focus="#8bb8ff",
+    overlay="#0b0d10",
 )
 
 LIGHT = ThemeTokens(
@@ -63,4 +67,6 @@ LIGHT = ThemeTokens(
     input="#ffffff",
     hover="#eef2f6",
     selection="#e4edff",
+    focus="#2f6fed",
+    overlay="#1b1f24",
 )

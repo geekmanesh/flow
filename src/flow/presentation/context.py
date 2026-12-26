@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from flow.application.accounts.use_cases import AccountService
 from flow.application.settings.use_cases import SettingsService
 from flow.application.transactions.use_cases import TransactionService
+from flow.presentation.design.tokens import ThemeTokens
 
 
 @dataclass(frozen=True, slots=True)
@@ -18,3 +19,4 @@ class AppContext:
     transactions: TransactionService
     settings: SettingsService
     apply_theme: Callable[[str], None]
+    theme_tokens: Callable[[], ThemeTokens]

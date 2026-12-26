@@ -10,6 +10,8 @@ from flow.application.settings.use_cases import THEME_DARK, THEME_LIGHT, THEME_S
 from flow.presentation.design.stylesheet import build_stylesheet
 from flow.presentation.design.tokens import DARK, LIGHT, ThemeTokens
 
+_CURRENT = DARK
+
 
 def resolve_theme(mode: str) -> ThemeTokens:
     """Return the concrete theme for a stored mode."""
@@ -23,9 +25,16 @@ def resolve_theme(mode: str) -> ThemeTokens:
     return DARK
 
 
+def current_tokens() -> ThemeTokens:
+    """Return the tokens last applied to the application."""
+    return _CURRENT
+
+
 def apply_theme(application: QApplication, mode: str = THEME_DARK) -> ThemeTokens:
     """Apply palette, color scheme, and stylesheet for ``mode``."""
+    global _CURRENT
     tokens = resolve_theme(mode)
+    _CURRENT = tokens
     application.setStyle("Fusion")
     if tokens.name == "light":
         application.styleHints().setColorScheme(Qt.ColorScheme.Light)

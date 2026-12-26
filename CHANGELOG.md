@@ -30,3 +30,5 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - Dark mode as the default desktop display theme.
 - Desktop shell with overview, accounts, transactions, and settings.
 - Persistent theme and default currency settings.
+- Search, date filters, account and transaction details, and grouped money display.
+- Collapsible sidebar, inline form validation, and confirmation toasts.
