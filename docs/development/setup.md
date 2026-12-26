@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Debian 13 or another Linux system with Python 3.12+
+- Linux, Windows, or macOS with Python 3.12+
 - [uv](https://docs.astral.sh/uv/)
 - A graphical session for launching the desktop window
 
@@ -31,10 +31,12 @@ Qt tests use the offscreen platform plugin when `QT_QPA_PLATFORM=offscreen` is s
 ## Quality
 
 ```bash
-uv run ruff check src tests
-uv run ruff format src tests
+uv run ruff check src tests packaging
+uv run ruff format src tests packaging
 uv run mypy
 ```
+
+Release packaging and GitLab CI are documented in `docs/development/release.md`.
 
 ## Branches
 

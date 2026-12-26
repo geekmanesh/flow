@@ -7,8 +7,12 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+<!-- version list -->
+
 ### Added
 
+- GitLab CI/CD with python-semantic-release tagging and desktop builds for Linux, Windows, and macOS.
+- Native application directories on Windows and macOS.
 - Project initialization with uv, Ruff, pytest, mypy, and pre-commit.
 - Minimal PySide6 application window.
 - GitHub CI, release workflow, and contribution templates.

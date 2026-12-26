@@ -49,6 +49,7 @@ logs/
 *.AppImage
 packaging/dist/
 packaging/build/
+*.spec
 
 # IDE and editor files
 .idea/

@@ -1,6 +1,6 @@
 # flow
 
-Offline-first personal budgeting desktop application for Debian Linux.
+Offline-first personal budgeting desktop application for Linux, Windows, and macOS.
 
 flow helps you understand how much money you have, what you earn and spend, what you owe, what others owe you, and which payments are coming due. All financial data stays on your device.
 
@@ -56,13 +56,19 @@ See `docs/architecture/overview.md` for the layering and bounded contexts.
 
 ## Data location
 
-flow stores data using XDG conventions:
+flow stores data in the platform application directories:
 
-- Data: `~/.local/share/flow/`
-- Configuration: `~/.config/flow/`
-- Cache: `~/.cache/flow/`
+- Linux: `~/.local/share/flow/`, `~/.config/flow/`, `~/.cache/flow/`
+- Windows: `%LOCALAPPDATA%\flow\`, `%APPDATA%\flow\`
+- macOS: `~/Library/Application Support/flow/`, `~/Library/Caches/flow/`
+
+`FLOW_DATA_DIR`, `FLOW_CONFIG_DIR`, and `FLOW_CACHE_DIR` override those locations.
 
 Local SQLite storage is not encrypted.
+
+## Releases
+
+GitLab CI tags versions with python-semantic-release and publishes desktop builds. See `docs/development/release.md`.
 
 ## License
 

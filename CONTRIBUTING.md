@@ -21,8 +21,8 @@ uv run pre-commit install
 ## Quality checks
 
 ```bash
-uv run ruff check src tests
-uv run ruff format --check src tests
+uv run ruff check src tests packaging
+uv run ruff format --check src tests packaging
 uv run mypy
 uv run pytest
 ```
