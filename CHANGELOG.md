@@ -9,6 +9,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 <!-- version list -->
 
+## [0.2.0] - 2026-12-26
+
 ### Added
 
 - Automatic GitHub releases from Conventional Commits on `main`.
