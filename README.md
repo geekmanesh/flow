@@ -1,6 +1,6 @@
 # flow
 
-Offline-first personal budgeting desktop application for Linux, Windows, and macOS.
+Offline-first personal budgeting desktop application for Linux.
 
 flow helps you understand how much money you have, what you earn and spend, what you owe, what others owe you, and which payments are coming due. All financial data stays on your device.
 
@@ -56,19 +56,19 @@ See `docs/architecture/overview.md` for the layering and bounded contexts.
 
 ## Data location
 
-flow stores data in the platform application directories:
+flow stores data in the Linux application directories:
 
-- Linux: `~/.local/share/flow/`, `~/.config/flow/`, `~/.cache/flow/`
-- Windows: `%LOCALAPPDATA%\flow\`, `%APPDATA%\flow\`
-- macOS: `~/Library/Application Support/flow/`, `~/Library/Caches/flow/`
+- `~/.local/share/flow/`
+- `~/.config/flow/`
+- `~/.cache/flow/`
 
-`FLOW_DATA_DIR`, `FLOW_CONFIG_DIR`, and `FLOW_CACHE_DIR` override those locations.
+XDG variables override those defaults. `FLOW_DATA_DIR`, `FLOW_CONFIG_DIR`, and `FLOW_CACHE_DIR` override every location.
 
 Local SQLite storage is not encrypted.
 
 ## Releases
 
-GitHub Actions publishes desktop builds, including Linux `.deb` and `.AppImage` packages, when a `v*` tag is pushed. See `docs/development/release.md`.
+GitHub Actions publishes Linux desktop builds, including `.deb` and `.AppImage` packages, when a `v*` tag is pushed. See `docs/development/release.md`.
 
 ## License
 

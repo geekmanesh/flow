@@ -1,4 +1,4 @@
-"""Build a frozen flow desktop bundle for the current operating system."""
+"""Build a frozen flow desktop bundle for Linux."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ import sys
 import tarfile
 import time
 import tomllib
-import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,22 +32,21 @@ def project_version() -> str:
 def platform_labels() -> tuple[str, str]:
     """Return normalized OS and architecture labels for artifact names."""
     system = platform.system().lower()
+    if system != "linux":
+        raise RuntimeError(f"flow desktop builds support Linux only, not {platform.system()}")
     machine = platform.machine().lower()
-    os_label = {"linux": "linux", "darwin": "macos", "windows": "windows"}.get(system)
-    if os_label is None:
-        raise RuntimeError(f"Unsupported build platform: {platform.system()}")
     arch = {
         "x86_64": "x86_64",
         "amd64": "x86_64",
         "aarch64": "arm64",
         "arm64": "arm64",
     }.get(machine, machine)
-    return os_label, arch
+    return "linux", arch
 
 
 def pyinstaller_command() -> list[str]:
     """Return the PyInstaller command for a windowed onedir build."""
-    command = [
+    return [
         sys.executable,
         "-m",
         "PyInstaller",
@@ -90,28 +88,15 @@ def pyinstaller_command() -> list[str]:
         str(BUILD_DIR),
         str(ENTRYPOINT),
     ]
-    icon = ROOT / "packaging" / "icons" / "flow.ico"
-    if platform.system() == "Windows" and icon.exists():
-        command.extend(["--icon", str(icon)])
-    return command
 
 
 def bundle_path() -> Path:
     """Return the frozen application produced by PyInstaller."""
-    if platform.system() == "Darwin":
-        app = DIST_DIR / "flow.app"
-        if app.exists():
-            return app
     return DIST_DIR / "flow"
 
 
 def executable_path(bundle: Path) -> Path:
     """Return the launchable binary inside a frozen bundle."""
-    system = platform.system()
-    if system == "Darwin":
-        return bundle / "Contents" / "MacOS" / "flow"
-    if system == "Windows":
-        return bundle / "flow.exe"
     return bundle / "flow"
 
 
@@ -158,16 +143,6 @@ def smoke_test(bundle: Path) -> None:
                 process.wait(timeout=5)
 
 
-def write_zip(source: Path, destination: Path) -> None:
-    """Create a zip archive of a file or directory."""
-    with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        if source.is_file():
-            archive.write(source, source.name)
-            return
-        for path in source.rglob("*"):
-            archive.write(path, Path(source.name) / path.relative_to(source))
-
-
 def write_tar(source: Path, destination: Path) -> None:
     """Create a gzip-compressed tar archive of a directory."""
     with tarfile.open(destination, "w:gz") as archive:
@@ -183,36 +158,25 @@ def write_checksum(path: Path) -> Path:
 
 
 def copy_metadata(staging: Path) -> None:
-    """Copy license and readme files into a Linux or Windows bundle."""
+    """Copy license and readme files into a Linux bundle."""
     for name in ("LICENSE", "README.md"):
         source = ROOT / name
-        if source.exists() and staging.is_dir() and staging.suffix != ".app":
+        if source.exists() and staging.is_dir():
             shutil.copy2(source, staging / name)
 
 
 def archive_bundle(bundle: Path, version: str) -> list[Path]:
     """Archive the frozen bundle and return the created artifact paths."""
-    os_label, arch = platform_labels()
+    _os_label, arch = platform_labels()
     DIST_DIR.mkdir(parents=True, exist_ok=True)
-    artifacts: list[Path] = []
-
-    if os_label == "linux":
-        archive = DIST_DIR / f"flow-{version}-linux-{arch}.tar.gz"
-        write_tar(bundle, archive)
-    elif os_label == "windows":
-        archive = DIST_DIR / f"flow-{version}-windows-{arch}.zip"
-        write_zip(bundle, archive)
-    else:
-        archive = DIST_DIR / f"flow-{version}-macos-{arch}.zip"
-        write_zip(bundle, archive)
-
-    artifacts.append(archive)
-    artifacts.append(write_checksum(archive))
-    return artifacts
+    archive = DIST_DIR / f"flow-{version}-linux-{arch}.tar.gz"
+    write_tar(bundle, archive)
+    return [archive, write_checksum(archive)]
 
 
 def main() -> None:
-    """Build, smoke-test, and archive a desktop release for this platform."""
+    """Build, smoke-test, and archive a Linux desktop release."""
+    platform_labels()
     version = os.environ.get("FLOW_VERSION", project_version())
     DIST_DIR.mkdir(parents=True, exist_ok=True)
     subprocess.check_call(pyinstaller_command(), cwd=ROOT)
@@ -223,10 +187,9 @@ def main() -> None:
     copy_metadata(bundle)
     smoke_test(bundle)
     artifacts = archive_bundle(bundle, version)
-    if platform.system() == "Linux":
-        from linux_packages import build_linux_packages
+    from linux_packages import build_linux_packages
 
-        artifacts.extend(build_linux_packages(bundle, version))
+    artifacts.extend(build_linux_packages(bundle, version))
     for artifact in artifacts:
         print(artifact.relative_to(ROOT))
 

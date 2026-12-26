@@ -11,9 +11,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Linux `.deb` and `.AppImage` packages for tagged GitHub releases.
-- GitHub Actions CI on Linux, Windows, and macOS, plus tagged desktop releases.
-- Native application directories on Windows and macOS.
+- Linux `.deb` and `.AppImage` packages for GitHub releases.
+- GitHub Actions CI on Linux, plus tagged desktop releases.
 - Project initialization with uv, Ruff, pytest, mypy, and pre-commit.
 - Minimal PySide6 application window.
 - GitHub CI, release workflow, and contribution templates.
@@ -40,4 +39,5 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ### Removed
 
+- Windows and macOS tests, packaging, release jobs, and runtime paths. flow supports Linux only.
 - GitLab CI, GitLab release scripts, and python-semantic-release GitLab configuration. GitHub is the only remote repository.

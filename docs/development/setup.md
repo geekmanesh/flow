@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Linux, Windows, or macOS with Python 3.12+
+- Linux with Python 3.12+
 - [uv](https://docs.astral.sh/uv/)
 - A graphical session for launching the desktop window
 
