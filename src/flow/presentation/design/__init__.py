@@ -1,1 +1,1 @@
-"""Design tokens and stylesheets."""
+"""Design tokens, fonts, scale, and stylesheets."""

@@ -30,6 +30,7 @@ from flow.core.errors import FlowError
 from flow.domain.accounts import Account
 from flow.domain.money import Money
 from flow.domain.transactions import LedgerTransaction, TransactionType
+from flow.presentation.design.scale import scaled
 from flow.presentation.formatters import TRANSACTION_TYPE_LABELS
 
 _CREATE_TYPES = (
@@ -55,7 +56,7 @@ class TransactionDialog(QDialog):
         self._accounts = {str(account.id): account for account in accounts}
         self._transaction = transaction
         self.setWindowTitle("Edit transaction" if transaction is not None else "New transaction")
-        self.setMinimumWidth(480)
+        self.setMinimumWidth(scaled(480))
 
         self._type = QComboBox()
         self._type.setObjectName("transactionType")
@@ -81,14 +82,14 @@ class TransactionDialog(QDialog):
         self._description.setObjectName("transactionDescription")
         self._notes = QPlainTextEdit()
         self._notes.setObjectName("transactionNotes")
-        self._notes.setFixedHeight(72)
+        self._notes.setFixedHeight(scaled(80))
         self._error = QLabel()
         self._error.setObjectName("formError")
         self._error.setWordWrap(True)
         self._error.hide()
 
         self._form = QFormLayout()
-        self._form.setSpacing(10)
+        self._form.setSpacing(scaled(10))
         self._form.addRow("Type", self._type)
         self._form.addRow("Account", self._account)
         self._form.addRow("To account", self._destination)
@@ -111,8 +112,8 @@ class TransactionDialog(QDialog):
         buttons.rejected.connect(self.reject)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 20, 20, 20)
-        layout.setSpacing(14)
+        layout.setContentsMargins(scaled(20), scaled(20), scaled(20), scaled(20))
+        layout.setSpacing(scaled(14))
         layout.addLayout(self._form)
         layout.addWidget(self._error)
         layout.addWidget(buttons)

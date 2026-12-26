@@ -7,10 +7,13 @@ from PySide6.QtGui import QColor, QGuiApplication, QPalette
 from PySide6.QtWidgets import QApplication
 
 from flow.application.settings.use_cases import THEME_DARK, THEME_LIGHT, THEME_SYSTEM
+from flow.presentation.design.fonts import application_font, load_application_fonts
+from flow.presentation.design.scale import DEFAULT_SCALE, current_scale, set_current_scale
 from flow.presentation.design.stylesheet import build_stylesheet
 from flow.presentation.design.tokens import DARK, LIGHT, ThemeTokens
 
 _CURRENT = DARK
+_CURRENT_MODE = THEME_DARK
 
 
 def resolve_theme(mode: str) -> ThemeTokens:
@@ -30,24 +33,39 @@ def current_tokens() -> ThemeTokens:
     return _CURRENT
 
 
-def apply_theme(application: QApplication, mode: str = THEME_DARK) -> ThemeTokens:
-    """Apply palette, color scheme, and stylesheet for ``mode``."""
-    global _CURRENT
+def current_theme_mode() -> str:
+    """Return the theme mode last applied to the application."""
+    return _CURRENT_MODE
+
+
+def apply_theme(
+    application: QApplication,
+    mode: str = THEME_DARK,
+    scale: int | None = None,
+) -> ThemeTokens:
+    """Apply palette, color scheme, font, and stylesheet for ``mode``."""
+    global _CURRENT, _CURRENT_MODE
+    if scale is not None:
+        set_current_scale(scale)
+    load_application_fonts()
     tokens = resolve_theme(mode)
     _CURRENT = tokens
+    _CURRENT_MODE = mode
+    applied_scale = current_scale()
     application.setStyle("Fusion")
     if tokens.name == "light":
         application.styleHints().setColorScheme(Qt.ColorScheme.Light)
     else:
         application.styleHints().setColorScheme(Qt.ColorScheme.Dark)
     application.setPalette(_palette(tokens))
-    application.setStyleSheet(build_stylesheet(tokens))
+    application.setFont(application_font(applied_scale))
+    application.setStyleSheet(build_stylesheet(tokens, applied_scale))
     return tokens
 
 
 def apply_dark_theme(application: QApplication) -> None:
     """Apply the default dark theme."""
-    apply_theme(application, THEME_DARK)
+    apply_theme(application, THEME_DARK, DEFAULT_SCALE)
 
 
 def _palette(tokens: ThemeTokens) -> QPalette:

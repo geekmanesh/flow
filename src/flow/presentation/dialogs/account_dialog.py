@@ -19,6 +19,7 @@ from flow.core.errors import FlowError
 from flow.domain.accounts import Account, AccountType
 from flow.domain.currency import Currency, registered_currency_codes
 from flow.domain.money import Money
+from flow.presentation.design.scale import scaled
 from flow.presentation.formatters import ACCOUNT_TYPE_LABELS
 
 
@@ -35,7 +36,7 @@ class AccountDialog(QDialog):
         super().__init__(parent)
         self._account = account
         self.setWindowTitle("Edit account" if account is not None else "New account")
-        self.setMinimumWidth(460)
+        self.setMinimumWidth(scaled(460))
 
         self._name = QLineEdit()
         self._name.setObjectName("accountName")
@@ -53,7 +54,7 @@ class AccountDialog(QDialog):
         self._opening.setPlaceholderText("0.00")
         self._description = QPlainTextEdit()
         self._description.setObjectName("accountDescription")
-        self._description.setFixedHeight(80)
+        self._description.setFixedHeight(scaled(88))
         self._error = QLabel()
         self._error.setObjectName("formError")
         self._error.setWordWrap(True)
@@ -79,7 +80,7 @@ class AccountDialog(QDialog):
             self._opening.setEnabled(False)
 
         form = QFormLayout()
-        form.setSpacing(10)
+        form.setSpacing(scaled(10))
         form.addRow("Name", self._name)
         form.addRow("Type", self._type)
         form.addRow("Currency", self._currency)
@@ -93,8 +94,8 @@ class AccountDialog(QDialog):
         buttons.rejected.connect(self.reject)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 20, 20, 20)
-        layout.setSpacing(14)
+        layout.setContentsMargins(scaled(20), scaled(20), scaled(20), scaled(20))
+        layout.setSpacing(scaled(14))
         layout.addLayout(form)
         layout.addWidget(self._error)
         layout.addWidget(buttons)

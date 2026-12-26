@@ -58,6 +58,8 @@ def pyinstaller_command() -> list[str]:
         "flow",
         "--collect-binaries",
         "shiboken6",
+        "--collect-data",
+        "flow",
         "--hidden-import",
         "PySide6.QtCore",
         "--hidden-import",

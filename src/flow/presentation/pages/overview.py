@@ -6,6 +6,7 @@ from collections.abc import Callable
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QFrame,
     QGridLayout,
     QLabel,
     QTableWidget,
@@ -18,6 +19,7 @@ from flow.domain.accounts import Account
 from flow.domain.money import Money
 from flow.domain.transactions import LedgerTransaction
 from flow.presentation.components.widgets import (
+    apply_page_layout,
     data_table,
     empty_state,
     metric_card,
@@ -25,6 +27,7 @@ from flow.presentation.components.widgets import (
     styled_button,
 )
 from flow.presentation.context import AppContext
+from flow.presentation.design.scale import scaled
 from flow.presentation.formatters import (
     account_type_label,
     amount_color,
@@ -58,7 +61,8 @@ class OverviewPage(QWidget):
         self._metrics_host = QWidget()
         self._metrics = QGridLayout(self._metrics_host)
         self._metrics.setContentsMargins(0, 0, 0, 0)
-        self._metrics.setSpacing(12)
+        self._metrics.setSpacing(scaled(12))
+        self._metric_cards: list[QFrame] = []
         self._accounts = data_table("overviewAccounts", ["Account", "Type", "Balance"])
         self._recent = data_table("overviewRecent", ["Date", "Type", "Description", "Amount"])
 
@@ -74,8 +78,8 @@ class OverviewPage(QWidget):
         )
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(28, 24, 28, 24)
-        layout.setSpacing(16)
+        layout.setContentsMargins(scaled(28), scaled(24), scaled(28), scaled(24))
+        layout.setSpacing(scaled(16))
         layout.addWidget(header)
         layout.addWidget(self._metrics_host)
         self._accounts_label = QLabel("Accounts")
@@ -92,6 +96,21 @@ class OverviewPage(QWidget):
         self._new_transaction.clicked.connect(self._request_transaction)
         self._accounts.cellDoubleClicked.connect(self._open_account_row)
         self._recent.cellDoubleClicked.connect(self._open_recent_row)
+
+    def apply_scale(self) -> None:
+        apply_page_layout(self)
+        self._metrics.setSpacing(scaled(12))
+        self.relayout_metrics()
+
+    def relayout_metrics(self) -> None:
+        if not self._metric_cards:
+            return
+        available = max(self._metrics_host.width(), scaled(220))
+        columns = max(1, available // scaled(220))
+        for card in self._metric_cards:
+            self._metrics.removeWidget(card)
+        for index, card in enumerate(self._metric_cards):
+            self._metrics.addWidget(card, index // columns, index % columns)
 
     def bind_actions(
         self,
@@ -110,6 +129,8 @@ class OverviewPage(QWidget):
         balances = self._context.transactions.list_balances()
         history = list(reversed(self._context.transactions.history()))
         has_accounts = bool(balances)
+        if not has_accounts:
+            self._metric_cards = []
         self._empty.setVisible(not has_accounts)
         self._metrics_host.setVisible(has_accounts)
         self._accounts.setVisible(has_accounts)
@@ -132,13 +153,15 @@ class OverviewPage(QWidget):
                 widget.hide()
                 widget.setParent(None)
                 widget.deleteLater()
+        self._metric_cards = []
         totals: dict[str, Money] = {}
         for _account, balance in balances:
             current = totals.get(balance.currency.code)
             totals[balance.currency.code] = balance if current is None else current + balance
-        for index, (code, total) in enumerate(sorted(totals.items())):
+        for code, total in sorted(totals.items()):
             card = metric_card(f"Total {code}", format_money(total), f"overviewTotal{code}")
-            self._metrics.addWidget(card, 0, index)
+            self._metric_cards.append(card)
+        self.relayout_metrics()
 
     def _fill_accounts(self, balances: list[tuple[Account, Money]]) -> None:
         self._accounts.setRowCount(len(balances))
@@ -193,7 +216,7 @@ class OverviewPage(QWidget):
 
 def _fit_table(table: QTableWidget) -> None:
     rows = max(table.rowCount(), 3)
-    header = max(table.horizontalHeader().height(), 36)
+    header = max(table.horizontalHeader().height(), scaled(40))
     row_height = table.verticalHeader().defaultSectionSize()
-    table.setMinimumHeight(header + rows * row_height + 12)
-    table.setMaximumHeight(header + max(table.rowCount(), 1) * row_height + 12)
+    table.setMinimumHeight(header + rows * row_height + scaled(12))
+    table.setMaximumHeight(header + max(table.rowCount(), 1) * row_height + scaled(12))

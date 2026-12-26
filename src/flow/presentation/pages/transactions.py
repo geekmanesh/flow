@@ -22,6 +22,7 @@ from flow.domain.accounts import Account
 from flow.domain.transactions import LedgerTransaction, TransactionStatus, TransactionType
 from flow.presentation.components.feedback import confirm, show_error
 from flow.presentation.components.widgets import (
+    apply_page_layout,
     data_table,
     empty_state,
     page_header,
@@ -129,6 +130,7 @@ class TransactionsPage(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 24, 28, 24)
         layout.setSpacing(16)
+        apply_page_layout(self)
         layout.addWidget(header)
         layout.addWidget(self._filters)
         layout.addWidget(self._table, 1)
@@ -148,6 +150,9 @@ class TransactionsPage(QWidget):
         self._table.itemSelectionChanged.connect(self._sync_actions)
         self._table.cellDoubleClicked.connect(self._open_row)
         self._sync_date_filters()
+
+    def apply_scale(self) -> None:
+        apply_page_layout(self)
 
     def set_changed_handler(self, handler: Callable[[str], None]) -> None:
         self._changed = handler

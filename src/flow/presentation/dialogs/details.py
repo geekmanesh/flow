@@ -8,6 +8,7 @@ from flow.domain.accounts import Account
 from flow.domain.money import Money
 from flow.domain.transactions import LedgerTransaction, TransactionStatus
 from flow.presentation.components.widgets import detail_row, styled_button
+from flow.presentation.design.scale import scaled
 from flow.presentation.formatters import (
     account_type_label,
     format_date,
@@ -30,14 +31,14 @@ class AccountDetailsDialog(QDialog):
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle(account.name)
-        self.setMinimumWidth(440)
+        self.setMinimumWidth(scaled(440))
         self.edit_requested = False
 
         card = QFrame()
         card.setObjectName("detailsCard")
         body = QVBoxLayout(card)
-        body.setContentsMargins(18, 18, 18, 18)
-        body.setSpacing(12)
+        body.setContentsMargins(scaled(18), scaled(18), scaled(18), scaled(18))
+        body.setSpacing(scaled(12))
         body.addWidget(detail_row("Name", account.name, "detailAccountName"))
         body.addWidget(
             detail_row("Type", account_type_label(account.account_type), "detailAccountType")
@@ -66,8 +67,8 @@ class AccountDetailsDialog(QDialog):
             buttons.addButton(edit, QDialogButtonBox.ButtonRole.ActionRole)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 20, 20, 20)
-        layout.setSpacing(14)
+        layout.setContentsMargins(scaled(20), scaled(20), scaled(20), scaled(20))
+        layout.setSpacing(scaled(14))
         layout.addWidget(card)
         layout.addWidget(buttons)
 
@@ -88,15 +89,15 @@ class TransactionDetailsDialog(QDialog):
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Transaction details")
-        self.setMinimumWidth(440)
+        self.setMinimumWidth(scaled(440))
         self.edit_requested = False
         self.void_requested = False
 
         card = QFrame()
         card.setObjectName("detailsCard")
         body = QVBoxLayout(card)
-        body.setContentsMargins(18, 18, 18, 18)
-        body.setSpacing(12)
+        body.setContentsMargins(scaled(18), scaled(18), scaled(18), scaled(18))
+        body.setSpacing(scaled(12))
         body.addWidget(
             detail_row("Type", transaction_type_label(transaction.transaction_type), "detailType")
         )
@@ -124,8 +125,8 @@ class TransactionDetailsDialog(QDialog):
             buttons.addButton(void, QDialogButtonBox.ButtonRole.DestructiveRole)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 20, 20, 20)
-        layout.setSpacing(14)
+        layout.setContentsMargins(scaled(20), scaled(20), scaled(20), scaled(20))
+        layout.setSpacing(scaled(14))
         layout.addWidget(card)
         layout.addWidget(buttons)
 

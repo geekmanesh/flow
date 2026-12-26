@@ -16,6 +16,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from flow.presentation.design.scale import scaled
+
 
 def styled_button(text: str, object_name: str, *, kind: str = "secondary") -> QPushButton:
     """Create a button. ``kind`` is primary, secondary, danger, nav, or icon."""
@@ -44,9 +46,9 @@ def page_header(
     header = QWidget()
     layout = QHBoxLayout(header)
     layout.setContentsMargins(0, 0, 0, 0)
-    layout.setSpacing(10)
+    layout.setSpacing(scaled(10))
     text = QVBoxLayout()
-    text.setSpacing(4)
+    text.setSpacing(scaled(4))
     title_label = QLabel(title)
     title_label.setObjectName("pageTitle")
     subtitle_label = QLabel(subtitle)
@@ -62,10 +64,10 @@ def page_header(
 def metric_card(label: str, value: str, object_name: str) -> QFrame:
     card = QFrame()
     card.setObjectName("card")
-    card.setMinimumHeight(96)
+    card.setMinimumHeight(scaled(108))
     layout = QVBoxLayout(card)
-    layout.setContentsMargins(18, 16, 18, 16)
-    layout.setSpacing(6)
+    layout.setContentsMargins(scaled(18), scaled(16), scaled(18), scaled(16))
+    layout.setSpacing(scaled(6))
     caption = QLabel(label)
     caption.setObjectName("metricLabel")
     amount = QLabel(value)
@@ -81,8 +83,8 @@ def empty_state(title: str, body: str, action: QPushButton | None = None) -> QFr
     frame = QFrame()
     frame.setObjectName("emptyState")
     layout = QVBoxLayout(frame)
-    layout.setContentsMargins(28, 28, 28, 28)
-    layout.setSpacing(10)
+    layout.setContentsMargins(scaled(28), scaled(28), scaled(28), scaled(28))
+    layout.setSpacing(scaled(10))
     heading = QLabel(title)
     heading.setObjectName("emptyTitle")
     heading.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -109,7 +111,7 @@ def data_table(object_name: str, headers: list[str]) -> QTableWidget:
         Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
     )
     table.verticalHeader().setVisible(False)
-    table.verticalHeader().setDefaultSectionSize(40)
+    table.verticalHeader().setDefaultSectionSize(scaled(44))
     table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
     table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
     table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
@@ -117,7 +119,7 @@ def data_table(object_name: str, headers: list[str]) -> QTableWidget:
     table.setShowGrid(False)
     table.setWordWrap(False)
     table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-    table.setMinimumHeight(180)
+    table.setMinimumHeight(scaled(180))
     return table
 
 
@@ -145,3 +147,11 @@ def detail_row(label: str, value: str, object_name: str) -> QWidget:
     layout.addWidget(caption)
     layout.addWidget(text)
     return row
+
+
+def apply_page_layout(widget: QWidget) -> None:
+    """Scale the standard page margins and spacing."""
+    layout = widget.layout()
+    if isinstance(layout, QVBoxLayout):
+        layout.setContentsMargins(scaled(28), scaled(24), scaled(28), scaled(24))
+        layout.setSpacing(scaled(16))

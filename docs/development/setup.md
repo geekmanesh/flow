@@ -22,6 +22,8 @@ GitHub is the only remote repository for this project.
 uv run flow
 ```
 
+The desktop UI uses the bundled Nunito Sans font. Scale the whole window with `Ctrl++`, `Ctrl+Shift++`, `Ctrl+-`, and `Ctrl+0`. The scale is saved on this device.
+
 ## Test
 
 ```bash

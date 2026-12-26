@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QLabel, QMessageBox, QWidget
 
 from flow.core.errors import FlowError
+from flow.presentation.design.scale import scaled
 
 
 def show_error(parent: QWidget, error: Exception) -> None:
@@ -52,7 +53,7 @@ class Toast(QLabel):
         parent = self.parentWidget()
         if parent is None:
             return
-        margin = 24
+        margin = scaled(24)
         x = max(margin, (parent.width() - self.width()) // 2)
-        y = max(margin, parent.height() - self.height() - 48)
+        y = max(margin, parent.height() - self.height() - scaled(48))
         self.move(x, y)

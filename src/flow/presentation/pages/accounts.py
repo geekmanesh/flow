@@ -18,6 +18,7 @@ from flow.domain.accounts import Account
 from flow.domain.money import Money
 from flow.presentation.components.feedback import confirm, show_error
 from flow.presentation.components.widgets import (
+    apply_page_layout,
     data_table,
     empty_state,
     page_header,
@@ -74,6 +75,7 @@ class AccountsPage(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 24, 28, 24)
         layout.setSpacing(16)
+        apply_page_layout(self)
         layout.addWidget(header)
         layout.addWidget(self._toolbar)
         layout.addWidget(self._table, 1)
@@ -91,6 +93,9 @@ class AccountsPage(QWidget):
         self._table.cellDoubleClicked.connect(self._open_row)
         self._rows: list[Account] = []
         self._balances: dict[str, Money] = {}
+
+    def apply_scale(self) -> None:
+        apply_page_layout(self)
 
     def set_changed_handler(self, handler: Callable[[str], None]) -> None:
         self._changed = handler

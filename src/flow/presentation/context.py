@@ -19,4 +19,5 @@ class AppContext:
     transactions: TransactionService
     settings: SettingsService
     apply_theme: Callable[[str], None]
+    apply_scale: Callable[[int], None]
     theme_tokens: Callable[[], ThemeTokens]

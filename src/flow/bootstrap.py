@@ -49,20 +49,31 @@ def run(argv: Sequence[str] | None = None) -> int:
         factory = sqlite_uow_factory(storage.connection)
         clock = SystemClock()
         settings = SettingsService(factory)
-        apply_theme(application, settings.theme())
+        apply_theme(application, settings.theme(), settings.ui_scale())
+        window_holder: list[MainWindow] = []
 
-        def reapply(mode: str) -> None:
+        def reapply_theme(mode: str) -> None:
             apply_theme(application, mode)
+            if window_holder:
+                window_holder[0].apply_scale()
+
+        def reapply_scale(scale: int) -> None:
+            apply_theme(application, settings.theme(), scale)
+            if window_holder:
+                window_holder[0].apply_scale()
 
         window = MainWindow(
             AppContext(
                 accounts=AccountService(factory, clock),
                 transactions=TransactionService(factory, clock),
                 settings=settings,
-                apply_theme=reapply,
+                apply_theme=reapply_theme,
+                apply_scale=reapply_scale,
                 theme_tokens=current_tokens,
             )
         )
+        window_holder.append(window)
+        window.apply_scale()
         window.show()
         return application.exec()
     finally:

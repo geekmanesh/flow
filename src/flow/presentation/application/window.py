@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QStackedWidget,
     QStatusBar,
+    QTableWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -20,6 +21,7 @@ from flow import __version__
 from flow.presentation.components.feedback import Toast
 from flow.presentation.components.widgets import scroll_page, search_field, styled_button
 from flow.presentation.context import AppContext
+from flow.presentation.design.scale import current_scale, next_scale, scaled
 from flow.presentation.pages.accounts import AccountsPage
 from flow.presentation.pages.overview import OverviewPage
 from flow.presentation.pages.settings import SettingsPage
@@ -40,9 +42,10 @@ class MainWindow(QMainWindow):
         super().__init__()
         self._context = context
         self._collapsed = False
+        self._auto_collapsed = False
         self.setWindowTitle("flow")
-        self.setMinimumSize(960, 640)
-        self.resize(1200, 800)
+        self.setMinimumSize(scaled(800), scaled(560))
+        self.resize(scaled(1280), scaled(840))
 
         root = QWidget(self)
         root.setObjectName("shellRoot")
@@ -52,17 +55,18 @@ class MainWindow(QMainWindow):
 
         self._sidebar = QFrame()
         self._sidebar.setObjectName("sidebar")
-        self._sidebar.setFixedWidth(220)
+        self._sidebar.setFixedWidth(scaled(232))
         side_layout = QVBoxLayout(self._sidebar)
-        side_layout.setContentsMargins(16, 20, 16, 20)
-        side_layout.setSpacing(6)
+        side_layout.setContentsMargins(scaled(16), scaled(20), scaled(16), scaled(20))
+        side_layout.setSpacing(scaled(6))
+        self._side_layout = side_layout
         self._brand = QLabel("flow")
         self._brand.setObjectName("brand")
         self._caption = QLabel("Local finance")
         self._caption.setObjectName("muted")
         side_layout.addWidget(self._brand)
         side_layout.addWidget(self._caption)
-        side_layout.addSpacing(18)
+        side_layout.addSpacing(scaled(18))
 
         self._nav: dict[str, QPushButton] = {}
         self._nav_labels: dict[str, str] = {}
@@ -108,16 +112,17 @@ class MainWindow(QMainWindow):
         self._transactions.set_open_accounts_handler(lambda: self.show_page("accounts"))
         self._settings.set_changed_handler(self.refresh)
 
-        topbar = QFrame()
-        topbar.setObjectName("topbar")
-        top_layout = QHBoxLayout(topbar)
-        top_layout.setContentsMargins(16, 12, 20, 12)
-        top_layout.setSpacing(12)
+        self._topbar = QFrame()
+        self._topbar.setObjectName("topbar")
+        top_layout = QHBoxLayout(self._topbar)
+        top_layout.setContentsMargins(scaled(16), scaled(12), scaled(20), scaled(12))
+        top_layout.setSpacing(scaled(12))
+        self._top_layout = top_layout
         self._collapse = styled_button("☰", "collapseSidebar", kind="icon")
         self._collapse.setToolTip("Collapse sidebar (Ctrl+B)")
         self._collapse.setAccessibleName("Collapse sidebar")
         self._search = search_field("globalSearch", "Search accounts and transactions")
-        self._search.setMaximumWidth(420)
+        self._search.setMaximumWidth(scaled(420))
         top_layout.addWidget(self._collapse)
         top_layout.addWidget(self._search, 1)
         top_layout.addStretch(1)
@@ -126,7 +131,7 @@ class MainWindow(QMainWindow):
         content_layout = QVBoxLayout(content)
         content_layout.setContentsMargins(0, 0, 0, 0)
         content_layout.setSpacing(0)
-        content_layout.addWidget(topbar)
+        content_layout.addWidget(self._topbar)
         content_layout.addWidget(self._stack, 1)
 
         shell.addWidget(self._sidebar)
@@ -149,8 +154,10 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence("Ctrl+2"), self, lambda: self.show_page("accounts"))
         QShortcut(QKeySequence("Ctrl+3"), self, lambda: self.show_page("transactions"))
         QShortcut(QKeySequence("Ctrl+4"), self, lambda: self.show_page("settings"))
+        self._bind_zoom_shortcuts()
 
         self.show_page("overview")
+        self.apply_scale()
 
     def show_page(self, name: str) -> None:
         self._stack.setCurrentWidget(self._page_hosts[name])
@@ -161,13 +168,14 @@ class MainWindow(QMainWindow):
         self.refresh()
 
     def refresh(self, message: str | None = None) -> None:
+        self.apply_scale()
         self._overview.refresh()
         self._accounts.refresh()
         self._transactions.refresh()
         self._settings.refresh()
         status_bar = self.statusBar()
         if status_bar is not None:
-            status_bar.showMessage("Local storage  ·  Ready")
+            status_bar.showMessage(f"Local storage  ·  Ready  ·  Scale {current_scale()}%")
         if message:
             self._toast.show_message(message)
 
@@ -180,24 +188,99 @@ class MainWindow(QMainWindow):
         self._transactions.create_transaction()
 
     def toggle_sidebar(self) -> None:
-        self._collapsed = not self._collapsed
-        self._sidebar.setFixedWidth(72 if self._collapsed else 220)
-        self._brand.setVisible(not self._collapsed)
-        self._caption.setVisible(not self._collapsed)
-        self._version.setVisible(not self._collapsed)
-        for key, button in self._nav.items():
-            button.setProperty("collapsed", "true" if self._collapsed else "false")
-            button.setText(self._nav_marks[key] if self._collapsed else self._nav_labels[key])
-            button.style().unpolish(button)
-            button.style().polish(button)
-        self._collapse.setToolTip(
-            "Expand sidebar (Ctrl+B)" if self._collapsed else "Collapse sidebar (Ctrl+B)"
-        )
+        self._auto_collapsed = False
+        self._set_collapsed(not self._collapsed)
+
+    def zoom_in(self) -> None:
+        self._set_scale(next_scale(current_scale(), 1))
+
+    def zoom_out(self) -> None:
+        self._set_scale(next_scale(current_scale(), -1))
+
+    def zoom_reset(self) -> None:
+        self._set_scale(100)
+
+    def apply_scale(self) -> None:
+        """Resize chrome, tables, and page spacing for the current scale."""
+        self.setMinimumSize(scaled(800), scaled(560))
+        self._sidebar.setFixedWidth(scaled(76) if self._collapsed else scaled(232))
+        self._side_layout.setContentsMargins(scaled(16), scaled(20), scaled(16), scaled(20))
+        self._side_layout.setSpacing(scaled(6))
+        self._top_layout.setContentsMargins(scaled(16), scaled(12), scaled(20), scaled(12))
+        self._top_layout.setSpacing(scaled(12))
+        self._search.setMaximumWidth(scaled(420))
+        for table in self.findChildren(QTableWidget):
+            table.verticalHeader().setDefaultSectionSize(scaled(44))
+            table.setMinimumHeight(scaled(180))
+        self._overview.apply_scale()
+        self._accounts.apply_scale()
+        self._transactions.apply_scale()
+        self._settings.apply_scale()
+        self._sync_responsive_layout()
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
+        self._sync_responsive_layout()
         if self._toast.isVisible():
             self._toast.show_message(self._toast.text())
+
+    def _bind_zoom_shortcuts(self) -> None:
+        zoom_in = QShortcut(self)
+        zoom_in.setKeys(
+            [
+                QKeySequence(QKeySequence.StandardKey.ZoomIn),
+                QKeySequence("Ctrl+="),
+                QKeySequence("Ctrl++"),
+                QKeySequence("Ctrl+Shift+="),
+                QKeySequence("Ctrl+Shift++"),
+            ]
+        )
+        zoom_in.setContext(Qt.ShortcutContext.ApplicationShortcut)
+        zoom_in.activated.connect(self.zoom_in)
+        zoom_out = QShortcut(self)
+        zoom_out.setKeys(
+            [
+                QKeySequence(QKeySequence.StandardKey.ZoomOut),
+                QKeySequence("Ctrl+-"),
+                QKeySequence("Ctrl+_"),
+            ]
+        )
+        zoom_out.setContext(Qt.ShortcutContext.ApplicationShortcut)
+        zoom_out.activated.connect(self.zoom_out)
+        zoom_reset = QShortcut(self)
+        zoom_reset.setKeys([QKeySequence("Ctrl+0"), QKeySequence("Ctrl+Shift+0")])
+        zoom_reset.setContext(Qt.ShortcutContext.ApplicationShortcut)
+        zoom_reset.activated.connect(self.zoom_reset)
+
+    def _set_scale(self, scale: int) -> None:
+        saved = self._context.settings.set_ui_scale(scale)
+        self._context.apply_scale(saved)
+        self.refresh(f"Scale {saved}%")
+
+    def _set_collapsed(self, collapsed: bool) -> None:
+        self._collapsed = collapsed
+        self._sidebar.setFixedWidth(scaled(76) if collapsed else scaled(232))
+        self._brand.setVisible(not collapsed)
+        self._caption.setVisible(not collapsed)
+        self._version.setVisible(not collapsed)
+        for key, button in self._nav.items():
+            button.setProperty("collapsed", "true" if collapsed else "false")
+            button.setText(self._nav_marks[key] if collapsed else self._nav_labels[key])
+            button.style().unpolish(button)
+            button.style().polish(button)
+        self._collapse.setToolTip(
+            "Expand sidebar (Ctrl+B)" if collapsed else "Collapse sidebar (Ctrl+B)"
+        )
+
+    def _sync_responsive_layout(self) -> None:
+        compact = self.width() < scaled(1040)
+        if compact and not self._collapsed:
+            self._auto_collapsed = True
+            self._set_collapsed(True)
+        elif not compact and self._auto_collapsed:
+            self._auto_collapsed = False
+            self._set_collapsed(False)
+        self._overview.relayout_metrics()
 
     def _focus_search(self) -> None:
         self._search.setFocus(Qt.FocusReason.ShortcutFocusReason)

@@ -4,9 +4,10 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QDate
-from PySide6.QtGui import QPalette
+from PySide6.QtGui import QPalette, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
+    QComboBox,
     QDateEdit,
     QLabel,
     QLineEdit,
@@ -30,6 +31,7 @@ from flow.infrastructure.database.migrations.runner import apply_migrations
 from flow.presentation.application.theme import apply_theme, current_tokens
 from flow.presentation.application.window import MainWindow
 from flow.presentation.context import AppContext
+from flow.presentation.design.scale import current_scale
 
 
 @pytest.mark.ui
@@ -43,7 +45,7 @@ def test_main_window_shows_navigation_shell(qtbot: QtBot, tmp_path: Path) -> Non
         window.show()
 
         assert window.windowTitle() == "flow"
-        assert window.minimumWidth() >= 960
+        assert window.minimumWidth() >= 800
         status_bar = window.statusBar()
         assert status_bar is not None
         assert "Ready" in status_bar.currentMessage()
@@ -174,15 +176,83 @@ def test_sidebar_collapses(qtbot: QtBot, tmp_path: Path) -> None:
     connection, window, _context = build_window(tmp_path)
     try:
         qtbot.addWidget(window)
+        window.resize(1280, 840)
         window.show()
         sidebar = window.findChild(QWidget, "sidebar")
         assert sidebar is not None
-        assert sidebar.width() == 220
+        assert sidebar.width() == 232
         window.toggle_sidebar()
-        assert sidebar.width() == 72
+        assert sidebar.width() == 76
         nav = window.findChild(QPushButton, "navOverview")
         assert nav is not None
         assert nav.text() == "O"
+    finally:
+        close(connection)
+
+
+@pytest.mark.ui
+def test_zoom_shortcuts_scale_the_whole_window(qtbot: QtBot, tmp_path: Path) -> None:
+    application = create_application(["flow"])
+    connection, window, context = build_window(tmp_path)
+    try:
+        qtbot.addWidget(window)
+        window.resize(1280, 840)
+        window.show()
+
+        sequences = {
+            sequence.toString()
+            for shortcut in window.findChildren(QShortcut)
+            for sequence in list(shortcut.keys())
+        }
+        assert "Ctrl+=" in sequences or "Ctrl++" in sequences
+        assert "Ctrl+Shift+=" in sequences or "Ctrl+Shift++" in sequences
+        assert "Ctrl+-" in sequences
+        assert "Ctrl+0" in sequences
+
+        assert current_scale() == 100
+        assert application.font().pixelSize() == 16
+        sidebar = window.findChild(QWidget, "sidebar")
+        assert sidebar is not None
+        assert sidebar.width() == 232
+
+        window.zoom_in()
+        assert current_scale() == 110
+        assert context.settings.ui_scale() == 110
+        assert application.font().pixelSize() == 18
+        assert "font-size: 18px" in application.styleSheet()
+        assert sidebar.width() == 255
+
+        window.zoom_reset()
+        assert current_scale() == 100
+        window.zoom_out()
+        assert current_scale() == 90
+        scale_select = window.findChild(QComboBox, "scaleSelect")
+        assert scale_select is not None
+        assert scale_select.currentData() == 90
+        assert "https://" not in application.styleSheet()
+    finally:
+        close(connection)
+
+
+@pytest.mark.ui
+def test_narrow_window_collapses_the_sidebar(qtbot: QtBot, tmp_path: Path) -> None:
+    create_application(["flow"])
+    connection, window, _context = build_window(tmp_path)
+    try:
+        qtbot.addWidget(window)
+        window.resize(1280, 840)
+        window.show()
+        sidebar = window.findChild(QWidget, "sidebar")
+        assert sidebar is not None
+        assert sidebar.width() == 232
+
+        window.resize(820, 640)
+        qtbot.wait(50)
+        assert sidebar.width() == 76
+
+        window.resize(1280, 840)
+        qtbot.wait(50)
+        assert sidebar.width() == 232
     finally:
         close(connection)
 
@@ -194,19 +264,32 @@ def build_window(tmp_path: Path) -> tuple[sqlite3.Connection, MainWindow, AppCon
     clock = SystemClock()
     settings = SettingsService(factory)
     application = QApplication.instance()
+    window_holder: list[MainWindow] = []
     if isinstance(application, QApplication):
-        apply_theme(application, settings.theme())
+        apply_theme(application, settings.theme(), settings.ui_scale())
 
     def reapply(mode: str) -> None:
         current = QApplication.instance()
         if isinstance(current, QApplication):
             apply_theme(current, mode)
+        if window_holder:
+            window_holder[0].apply_scale()
+
+    def reapply_scale(scale: int) -> None:
+        current = QApplication.instance()
+        if isinstance(current, QApplication):
+            apply_theme(current, settings.theme(), scale)
+        if window_holder:
+            window_holder[0].apply_scale()
 
     context = AppContext(
         accounts=AccountService(factory, clock),
         transactions=TransactionService(factory, clock),
         settings=settings,
         apply_theme=reapply,
+        apply_scale=reapply_scale,
         theme_tokens=current_tokens,
     )
-    return connection, MainWindow(context), context
+    window = MainWindow(context)
+    window_holder.append(window)
+    return connection, window, context
