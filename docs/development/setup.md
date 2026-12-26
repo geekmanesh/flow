@@ -36,7 +36,7 @@ uv run ruff format src tests packaging
 uv run mypy
 ```
 
-Release packaging and GitLab CI are documented in `docs/development/release.md`.
+Release packaging and GitHub Actions are documented in `docs/development/release.md`.
 
 ## Branches
 

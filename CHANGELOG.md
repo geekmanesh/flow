@@ -11,6 +11,7 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- GitHub Actions CI on Linux, Windows, and macOS, plus tagged desktop releases.
 - GitLab CI/CD with python-semantic-release tagging and desktop builds for Linux, Windows, and macOS.
 - Native application directories on Windows and macOS.
 - Project initialization with uv, Ruff, pytest, mypy, and pre-commit.
