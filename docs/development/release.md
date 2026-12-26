@@ -2,17 +2,36 @@
 
 flow uses GitHub as its only remote repository. GitHub Actions runs Linux quality checks and publishes Linux releases from `main`.
 
+## Workflow layout
+
+Caller workflows stay small and delegate to reusable workflows and composite actions:
+
+| Path | Role |
+| --- | --- |
+| `.github/workflows/ci.yml` | Runs quality checks on pushes and pull requests. |
+| `.github/workflows/release.yml` | Orchestrates quality, versioning, builds, and publish on `main`. |
+| `.github/workflows/quality.yml` | Reusable Ruff, mypy, pytest, and actionlint checks. |
+| `.github/workflows/prepare-release.yml` | Computes the next version, commits, and tags. |
+| `.github/workflows/build-python.yml` | Builds the wheel and source distribution. |
+| `.github/workflows/build-desktop.yml` | Builds Linux x86_64 and arm64 desktop packages. |
+| `.github/workflows/publish-release.yml` | Publishes the GitHub release artifacts. |
+| `.github/actions/setup-python` | Installs uv, Python 3.13, and frozen dependencies. |
+| `.github/actions/install-linux-deps` | Installs Qt runtime libraries. |
+| `.github/actions/lint-workflows` | Lints workflow files with actionlint. |
+
+Third-party actions are pinned to commit SHAs. Dependabot opens weekly update pull requests for GitHub Actions and uv.
+
 ## Pipeline
 
 | Trigger | What runs |
 | --- | --- |
-| Push or pull request | Ruff, mypy, and pytest on Linux. |
+| Push or pull request | Shared Linux quality checks. |
 | Push to `main` | Quality checks, then an automatic release when Conventional Commits require a new version. |
 
 A release needs no manual tag. After quality checks pass, the workflow:
 
 1. Reads Conventional Commits since the latest `v*` tag.
-2. Bumps `pyproject.toml`, `src/flow/__init__.py`, and `CHANGELOG.md`.
+2. Bumps `pyproject.toml`, `src/flow/__init__.py`, `CHANGELOG.md`, and `uv.lock`.
 3. Commits the version change and pushes a matching `v*` tag.
 4. Builds the Python packages and Linux desktop artifacts for x86_64 and arm64.
 5. Publishes the GitHub release with those artifacts.

@@ -1,0 +1,51 @@
+name: Prepare release
+
+on:
+  workflow_call:
+    outputs:
+      released:
+        description: Whether a GitHub release should be built and published.
+        value: ${{ jobs.prepare.outputs.released }}
+      version:
+        description: Project version for the release.
+        value: ${{ jobs.prepare.outputs.version }}
+      tag:
+        description: Git tag for the release.
+        value: ${{ jobs.prepare.outputs.tag }}
+      sha:
+        description: Commit SHA that release builds must check out.
+        value: ${{ jobs.prepare.outputs.sha }}
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  prepare:
+    name: Prepare release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      released: ${{ steps.prepare.outputs.released }}
+      version: ${{ steps.prepare.outputs.version }}
+      tag: ${{ steps.prepare.outputs.tag }}
+      sha: ${{ steps.prepare.outputs.sha }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: true
+
+      - name: Setup Python
+        uses: ./.github/actions/setup-python
+
+      - name: Commit, tag, and record release outputs
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run python packaging/release.py --ci

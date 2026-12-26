@@ -9,6 +9,11 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 <!-- version list -->
 
+### Changed
+
+- Split GitHub Actions into reusable workflows and shared composite actions.
+- Keep `uv.lock` in sync when an automatic release bumps the project version.
+
 ## [0.2.0] - 2026-12-26
 
 ### Added

@@ -73,3 +73,72 @@ def test_release_changelog_moves_unreleased_notes(
     assert "## [Unreleased]\n\n<!-- version list -->\n\n## [0.2.0] - 2026-12-26\n" in text
     assert "- Automatic Linux releases.\n" in text
     assert text.index("## [Unreleased]") < text.index("## [0.2.0] - 2026-12-26")
+
+
+def test_prepare_ci_release_skips_when_no_bump(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    output = tmp_path / "github_output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.setattr(
+        release, "git_output", lambda *args: "abc123" if args[:1] == ("rev-parse",) else ""
+    )
+    monkeypatch.setattr(release, "planned_release", lambda: None)
+    monkeypatch.setattr(release, "unpublished_current_tag", lambda: None)
+    monkeypatch.setattr(release, "project_version", lambda: "0.2.0")
+
+    release.prepare_ci_release()
+
+    text = output.read_text(encoding="utf-8")
+    assert "released=false\n" in text
+    assert "version=0.2.0\n" in text
+    assert "tag=\n" in text
+    assert "sha=abc123\n" in text
+
+
+def test_prepare_ci_release_commits_and_tags_planned_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    output = tmp_path / "github_output"
+    commands: list[tuple[str, ...]] = []
+
+    def fake_git_output(*args: str) -> str:
+        commands.append(args)
+        if args[:1] == ("rev-parse",):
+            return "def456"
+        return ""
+
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.setattr(release, "git_output", fake_git_output)
+    monkeypatch.setattr(release, "git_succeeds", lambda *args: False)
+    monkeypatch.setattr(release, "planned_release", lambda: ("0.3.0", "v0.3.0"))
+    monkeypatch.setattr(release, "project_version", lambda: "0.2.0")
+    monkeypatch.setattr(release, "apply_release", lambda version: None)
+    monkeypatch.setattr(release, "release_files_changed", lambda: True)
+
+    release.prepare_ci_release()
+
+    assert ("commit", "-m", "chore(release): v0.3.0 [skip ci]") in commands
+    assert ("push", "origin", "HEAD:main") in commands
+    assert ("tag", "v0.3.0") in commands
+    assert ("push", "origin", "v0.3.0") in commands
+    text = output.read_text(encoding="utf-8")
+    assert "released=true\n" in text
+    assert "version=0.3.0\n" in text
+    assert "tag=v0.3.0\n" in text
+    assert "sha=def456\n" in text
+
+
+def test_ci_and_release_workflows_share_quality_checks() -> None:
+    root = Path(__file__).resolve().parents[2]
+    ci = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    release_workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    quality = (root / ".github" / "workflows" / "quality.yml").read_text(encoding="utf-8")
+
+    assert "uses: ./.github/workflows/quality.yml" in ci
+    assert "uses: ./.github/workflows/quality.yml" in release_workflow
+    assert "uv run ruff check src tests packaging" in quality
+    assert "uv run mypy" in quality
+    assert "uv run pytest" in quality
+    assert "windows" not in ci.lower()
+    assert "macos" not in release_workflow.lower()

@@ -15,6 +15,9 @@ PYPROJECT = ROOT / "pyproject.toml"
 INIT_FILE = ROOT / "src" / "flow" / "__init__.py"
 CHANGELOG = ROOT / "CHANGELOG.md"
 VERSION_LIST_FLAG = "<!-- version list -->"
+RELEASE_FILES = ("pyproject.toml", "src/flow/__init__.py", "CHANGELOG.md", "uv.lock")
+GIT_AUTHOR_NAME = "github-actions[bot]"
+GIT_AUTHOR_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
 CONVENTIONAL_COMMIT = re.compile(
     r"^(?P<type>feat|fix|perf|chore|docs|style|refactor|test|ci|build|revert)"
     r"(?:\((?P<scope>[^)]+)\))?"
@@ -99,6 +102,30 @@ def git_output(*args: str) -> str:
         text=True,
     )
     return result.stdout.strip()
+
+
+def git_succeeds(*args: str) -> bool:
+    """Return whether a git command exits successfully."""
+    result = subprocess.run(
+        ["git", *args],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    return result.returncode == 0
+
+
+def github_release_exists(tag: str) -> bool:
+    """Return whether GitHub already has a published release for the tag."""
+    result = subprocess.run(
+        ["gh", "release", "view", tag],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    return result.returncode == 0
 
 
 def latest_tag() -> str | None:
@@ -191,10 +218,16 @@ def release_changelog(version: str, released_on: str | None = None) -> None:
     CHANGELOG.write_text(updated if updated.endswith("\n") else f"{updated}\n", encoding="utf-8")
 
 
+def refresh_lockfile() -> None:
+    """Rewrite uv.lock so it matches the project version."""
+    subprocess.run(["uv", "lock"], cwd=ROOT, check=True)
+
+
 def apply_release(version: str) -> None:
-    """Write the release version into project metadata and the changelog."""
+    """Write the release version into project metadata, changelog, and lockfile."""
     replace_project_version(version)
     release_changelog(version)
+    refresh_lockfile()
 
 
 def write_github_output(values: dict[str, str]) -> None:
@@ -207,6 +240,80 @@ def write_github_output(values: dict[str, str]) -> None:
             handle.write(f"{key}={value}\n")
 
 
+def unpublished_current_tag() -> str | None:
+    """Return the current version tag when it exists without a GitHub release."""
+    tag = f"v{project_version()}"
+    if git_succeeds("rev-parse", tag) and not github_release_exists(tag):
+        return tag
+    return None
+
+
+def configure_git_identity() -> None:
+    """Use the GitHub Actions bot identity for the release commit."""
+    git_output("config", "user.name", GIT_AUTHOR_NAME)
+    git_output("config", "user.email", GIT_AUTHOR_EMAIL)
+
+
+def release_files_changed() -> bool:
+    """Return whether version metadata or the changelog has uncommitted edits."""
+    return not git_succeeds("diff", "--quiet", "--", *RELEASE_FILES)
+
+
+def prepare_ci_release() -> None:
+    """Commit, tag, and emit GitHub Actions outputs for an automatic release."""
+    git_output("fetch", "--tags", "--force")
+    planned = planned_release()
+    version = project_version()
+    tag = ""
+    released = False
+
+    if planned is not None:
+        version, tag = planned
+        if project_version() != version:
+            apply_release(version)
+        released = True
+    else:
+        unpublished = unpublished_current_tag()
+        if unpublished is not None:
+            print(f"Rebuilding unpublished tag {unpublished}")
+            released = True
+            tag = unpublished
+            version = project_version()
+
+    if not released:
+        write_github_output(
+            {
+                "released": "false",
+                "version": version,
+                "tag": "",
+                "sha": git_output("rev-parse", "HEAD"),
+            }
+        )
+        print("No release needed")
+        return
+
+    configure_git_identity()
+    if release_files_changed():
+        git_output("add", *RELEASE_FILES)
+        git_output("commit", "-m", f"chore(release): {tag} [skip ci]")
+        git_output("push", "origin", "HEAD:main")
+
+    if git_succeeds("rev-parse", tag):
+        print(f"Tag {tag} already exists")
+    else:
+        git_output("tag", tag)
+        git_output("push", "origin", tag)
+
+    write_github_output(
+        {
+            "released": "true",
+            "version": version,
+            "tag": tag,
+            "sha": git_output("rev-parse", "HEAD"),
+        }
+    )
+
+
 def main() -> None:
     """Print or apply the next automatic release."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -215,7 +322,17 @@ def main() -> None:
         action="store_true",
         help="Update version files and the changelog for the next release",
     )
+    parser.add_argument(
+        "--ci",
+        action="store_true",
+        help="Commit, tag, and write GitHub Actions outputs for a CI release",
+    )
     args = parser.parse_args()
+    if args.apply and args.ci:
+        raise RuntimeError("Use either --apply or --ci, not both")
+    if args.ci:
+        prepare_ci_release()
+        return
 
     planned = planned_release()
     if planned is None:
