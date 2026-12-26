@@ -1,6 +1,6 @@
 # Release and GitHub CI/CD
 
-flow uses GitHub Actions for quality checks and tagged releases, and PyInstaller for desktop builds.
+flow uses GitHub as its only remote repository. GitHub Actions runs quality checks and tagged releases, and PyInstaller builds the desktop packages.
 
 ## Pipeline
 

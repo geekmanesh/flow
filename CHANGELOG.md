@@ -12,7 +12,6 @@ and this project uses [Semantic Versioning](https://semver.org/).
 ### Added
 
 - GitHub Actions CI on Linux, Windows, and macOS, plus tagged desktop releases.
-- GitLab CI/CD with python-semantic-release tagging and desktop builds for Linux, Windows, and macOS.
 - Native application directories on Windows and macOS.
 - Project initialization with uv, Ruff, pytest, mypy, and pre-commit.
 - Minimal PySide6 application window.
@@ -37,3 +36,7 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - Persistent theme and default currency settings.
 - Search, date filters, account and transaction details, and grouped money display.
 - Collapsible sidebar, inline form validation, and confirmation toasts.
+
+### Removed
+
+- GitLab CI, GitLab release scripts, and python-semantic-release GitLab configuration. GitHub is the only remote repository.

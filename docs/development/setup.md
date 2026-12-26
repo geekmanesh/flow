@@ -14,6 +14,8 @@ cd flow
 uv sync
 ```
 
+GitHub is the only remote repository for this project.
+
 ## Run
 
 ```bash
