@@ -11,6 +11,7 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Linux `.deb` and `.AppImage` packages for tagged GitHub releases.
 - GitHub Actions CI on Linux, Windows, and macOS, plus tagged desktop releases.
 - Native application directories on Windows and macOS.
 - Project initialization with uv, Ruff, pytest, mypy, and pre-commit.

@@ -223,6 +223,10 @@ def main() -> None:
     copy_metadata(bundle)
     smoke_test(bundle)
     artifacts = archive_bundle(bundle, version)
+    if platform.system() == "Linux":
+        from linux_packages import build_linux_packages
+
+        artifacts.extend(build_linux_packages(bundle, version))
     for artifact in artifacts:
         print(artifact.relative_to(ROOT))
 

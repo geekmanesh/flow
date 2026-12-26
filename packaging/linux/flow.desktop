@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=flow
+GenericName=Personal budgeting
+Comment=Offline-first personal budgeting desktop application
+Exec=flow
+Icon=flow
+Terminal=false
+Categories=Office;Finance;
+Keywords=budget;finance;money;
+StartupNotify=true

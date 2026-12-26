@@ -140,6 +140,14 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: uv run python packaging/build_desktop.py
 
+      - name: Verify Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          ls dist/flow-*-linux-*.deb
+          ls dist/flow-*-linux-*.deb.sha256
+          ls dist/flow-*-linux-*.AppImage
+          ls dist/flow-*-linux-*.AppImage.sha256
+
       - name: Upload desktop artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -147,6 +155,10 @@ jobs:
           path: |
             dist/flow-*-linux-*.tar.gz
             dist/flow-*-linux-*.tar.gz.sha256
+            dist/flow-*-linux-*.deb
+            dist/flow-*-linux-*.deb.sha256
+            dist/flow-*-linux-*.AppImage
+            dist/flow-*-linux-*.AppImage.sha256
             dist/flow-*-windows-*.zip
             dist/flow-*-windows-*.zip.sha256
             dist/flow-*-macos-*.zip

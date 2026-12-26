@@ -7,7 +7,7 @@ flow uses GitHub as its only remote repository. GitHub Actions runs quality chec
 | Trigger | What runs |
 | --- | --- |
 | Push or pull request | Ruff, mypy, and pytest on Linux. Pytest also runs on Windows and macOS. |
-| Tag `v*` | Quality checks, Python packages, and frozen desktop builds for Linux, Windows, and macOS. Artifacts are attached to the GitHub release. |
+| Tag `v*` | Quality checks, Python packages, frozen desktop builds for Linux, Windows, and macOS, plus Linux `.deb` and `.AppImage` packages. Artifacts are attached to the GitHub release. |
 
 ## Versioning
 
@@ -32,6 +32,10 @@ Tag workflows produce:
 
 - `flow-<version>-linux-x86_64.tar.gz`
 - `flow-<version>-linux-arm64.tar.gz`
+- `flow-<version>-linux-x86_64.deb`
+- `flow-<version>-linux-arm64.deb`
+- `flow-<version>-linux-x86_64.AppImage`
+- `flow-<version>-linux-arm64.AppImage`
 - `flow-<version>-windows-x86_64.zip`
 - `flow-<version>-macos-arm64.zip`
 - SHA-256 checksum files
@@ -39,12 +43,27 @@ Tag workflows produce:
 
 Each desktop archive contains a frozen application. Extract it and launch `flow`, `flow.exe`, or `flow.app`.
 
+Install a Debian package with:
+
+```bash
+sudo apt install ./flow-<version>-linux-x86_64.deb
+```
+
+Run an AppImage with:
+
+```bash
+chmod +x flow-<version>-linux-x86_64.AppImage
+./flow-<version>-linux-x86_64.AppImage
+```
+
 Build a desktop bundle locally with:
 
 ```bash
 uv sync --group release
 uv run python packaging/build_desktop.py
 ```
+
+On Linux, that command also writes the `.deb` and `.AppImage` packages. Debian packaging needs `dpkg-deb`. AppImage packaging downloads the pinned `appimagetool` 1.9.1 release.
 
 ## Data locations
 
