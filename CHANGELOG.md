@@ -9,6 +9,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 <!-- version list -->
 
+## [0.3.0] - 2026-12-26
+
 ### Added
 
 - Bundled Nunito Sans as the desktop UI font, loaded from local files.
@@ -19,7 +21,6 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - Split GitHub Actions into reusable workflows and shared composite actions.
 - Keep `uv.lock` in sync when an automatic release bumps the project version.
 - Increase the default desktop type size and make the shell scale and adapt to window width.
-
 ## [0.2.0] - 2026-12-26
 
 ### Added
