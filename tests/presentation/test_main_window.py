@@ -46,9 +46,6 @@ def test_main_window_shows_navigation_shell(qtbot: QtBot, tmp_path: Path) -> Non
 
         assert window.windowTitle() == "flow"
         assert window.minimumWidth() >= 800
-        status_bar = window.statusBar()
-        assert status_bar is not None
-        assert "Ready" in status_bar.currentMessage()
         assert window.findChild(QPushButton, "navOverview") is not None
         assert window.findChild(QPushButton, "navAccounts") is not None
         assert window.findChild(QPushButton, "navTransactions") is not None
@@ -185,7 +182,9 @@ def test_sidebar_collapses(qtbot: QtBot, tmp_path: Path) -> None:
         assert sidebar.width() == 76
         nav = window.findChild(QPushButton, "navOverview")
         assert nav is not None
-        assert nav.text() == "O"
+        assert nav.text() == ""
+        assert not nav.icon().isNull()
+        assert nav.accessibleName() == "Overview"
     finally:
         close(connection)
 

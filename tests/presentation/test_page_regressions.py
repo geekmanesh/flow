@@ -5,6 +5,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from PySide6.QtWidgets import QFrame, QLabel, QPushButton
 from pytestqt.qtbot import QtBot
 from test_main_window import build_window
 
@@ -16,6 +17,7 @@ from flow.infrastructure.database.connection import close
 from flow.presentation.application.window import MainWindow
 from flow.presentation.context import AppContext
 from flow.presentation.dialogs.account_dialog import AccountDialog
+from flow.presentation.dialogs.details import TransactionDetailsDialog
 from flow.presentation.dialogs.transaction_dialog import TransactionDialog
 
 pytestmark = pytest.mark.ui
@@ -160,3 +162,35 @@ def test_dialogs_accept_grouped_and_reject_huge_amounts(shell: Shell) -> None:
     account_dialog = AccountDialog(window, default_currency="USD")
     account_dialog._opening.setText("2,000.00")
     assert account_dialog.create_command().opening_balance_major == "2000.00"
+
+
+def test_default_currency_leads_the_overview(shell: Shell) -> None:
+    window, context = shell
+    for name, code in (("Cash", "USD"), ("Bank", "USD"), ("Travel", "EUR")):
+        context.accounts.create(CreateAccountCommand(name, AccountType.CASH, code, "10.00"))
+    context.settings.set_default_currency("EUR")
+    window.refresh()
+    lead = window.findChild(QFrame, "leadCard")
+    assert lead is not None
+    assert lead.findChild(QLabel, "overviewTotalEUR") is not None
+
+    context.settings.set_default_currency("KWD")
+    window.refresh()
+    lead = window._overview._metric_cards[0]
+    assert lead.findChild(QLabel, "overviewTotalUSD") is not None
+
+
+def test_enter_in_details_closes_instead_of_voiding(shell: Shell, qtbot: QtBot) -> None:
+    window, context = shell
+    _expense(context, _account(context, "Cash"), 3, "Groceries")
+    dialog = TransactionDetailsDialog(
+        window, transaction=context.transactions.history()[0], account_label="Cash"
+    )
+    qtbot.addWidget(dialog)
+    dialog.show()
+    defaults = [button for button in dialog.findChildren(QPushButton) if button.isDefault()]
+    assert len(defaults) == 1
+    assert dialog.focusWidget() is defaults[0]
+    defaults[0].click()
+    assert not dialog.void_requested
+    assert not dialog.edit_requested

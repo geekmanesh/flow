@@ -9,7 +9,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QHBoxLayout,
     QLabel,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -17,8 +16,10 @@ from PySide6.QtWidgets import (
 from flow.domain.accounts import Account
 from flow.domain.money import Money
 from flow.presentation.components.feedback import confirm, show_error
+from flow.presentation.components.glyphs import account_icon
 from flow.presentation.components.widgets import (
     apply_page_layout,
+    create_button,
     data_table,
     empty_state,
     page_header,
@@ -26,6 +27,7 @@ from flow.presentation.components.widgets import (
     search_field,
     selected_row,
     styled_button,
+    table_cell,
 )
 from flow.presentation.context import AppContext
 from flow.presentation.dialogs.account_dialog import AccountDialog
@@ -42,8 +44,10 @@ class AccountsPage(QWidget):
         self.setObjectName("pageAccounts")
         self._changed: Callable[[str], None] | None = None
 
-        self._create = styled_button("New account", "newAccount", kind="primary")
-        header = page_header("Accounts", "Each account keeps one currency.", self._create)
+        self._create = create_button("New account", "newAccount")
+        header = page_header(
+            "Accounts", "The places you keep money. Each one holds a single currency.", self._create
+        )
         self._search = search_field("accountSearch", "Search accounts")
         self._show_archived = QCheckBox("Show archived")
         self._show_archived.setObjectName("showArchived")
@@ -55,6 +59,7 @@ class AccountsPage(QWidget):
         self._toolbar = QWidget()
         toolbar = QHBoxLayout(self._toolbar)
         toolbar.setContentsMargins(0, 0, 0, 0)
+        toolbar.setSpacing(10)
         toolbar.addWidget(self._search, 1)
         toolbar.addWidget(self._show_archived)
         toolbar.addWidget(self._details)
@@ -67,7 +72,7 @@ class AccountsPage(QWidget):
             ["Name", "Type", "Currency", "Balance", "Status"],
         )
 
-        self._empty_create = styled_button("Create account", "emptyCreateAccount", kind="primary")
+        self._empty_create = create_button("Create account", "emptyCreateAccount")
         self._empty = empty_state(
             "No accounts yet",
             "Add the places you keep money. Opening balances become the starting ledger.",
@@ -128,17 +133,21 @@ class AccountsPage(QWidget):
             ]
         self._rows = accounts
         self._table.setRowCount(len(self._rows))
+        tokens = self._context.theme_tokens()
         for row, account in enumerate(self._rows):
-            self._table.setItem(row, 0, QTableWidgetItem(account.name))
-            self._table.setItem(row, 1, QTableWidgetItem(account_type_label(account.account_type)))
-            self._table.setItem(row, 2, QTableWidgetItem(account.currency.code))
             balance = self._balances.get(str(account.id))
-            amount = format_money(balance) if balance is not None else "—"
-            item = QTableWidgetItem(amount)
-            item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            self._table.setItem(row, 3, item)
-            status = "Archived" if account.archived else "Active"
-            self._table.setItem(row, 4, QTableWidgetItem(status))
+            cells = (
+                table_cell(account.name, glyph=account_icon(account.account_type, tokens)),
+                table_cell(account_type_label(account.account_type), color=tokens.text_muted),
+                table_cell(account.currency.code, color=tokens.text_muted),
+                table_cell(format_money(balance) if balance is not None else "—", numeric=True),
+                table_cell(
+                    "Archived" if account.archived else "Active",
+                    color=tokens.text_muted,
+                ),
+            )
+            for column, cell in enumerate(cells):
+                self._table.setItem(row, column, cell)
         restore_selection(
             self._table,
             next((row for row, item in enumerate(self._rows) if item.id == selected_id), None),

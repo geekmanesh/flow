@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QKeySequence, QResizeEvent, QShortcut
 from PySide6.QtWidgets import (
     QFrame,
@@ -11,7 +11,6 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QPushButton,
     QStackedWidget,
-    QStatusBar,
     QTableWidget,
     QVBoxLayout,
     QWidget,
@@ -19,7 +18,13 @@ from PySide6.QtWidgets import (
 
 from flow import __version__
 from flow.presentation.components.feedback import Toast
-from flow.presentation.components.widgets import scroll_page, search_field, styled_button
+from flow.presentation.components.widgets import (
+    ROW_HEIGHT,
+    scroll_page,
+    search_field,
+    set_button_icon,
+    styled_button,
+)
 from flow.presentation.context import AppContext
 from flow.presentation.design.scale import current_scale, next_scale, scaled
 from flow.presentation.pages.accounts import AccountsPage
@@ -28,10 +33,10 @@ from flow.presentation.pages.settings import SettingsPage
 from flow.presentation.pages.transactions import TransactionsPage
 
 _PAGES = (
-    ("overview", "Overview", "O"),
-    ("accounts", "Accounts", "A"),
-    ("transactions", "Transactions", "T"),
-    ("settings", "Settings", "S"),
+    ("overview", "Overview", "layout-dashboard"),
+    ("accounts", "Accounts", "wallet-cards"),
+    ("transactions", "Transactions", "arrow-left-right"),
+    ("settings", "Settings", "settings"),
 )
 
 
@@ -45,6 +50,7 @@ class MainWindow(QMainWindow):
         self._auto_collapsed = False
         self._compact = False
         self._applied_search = ""
+        self._current_page = "overview"
         self.setWindowTitle("flow")
         self.setMinimumSize(scaled(800), scaled(560))
         self.resize(scaled(1280), scaled(840))
@@ -72,15 +78,18 @@ class MainWindow(QMainWindow):
 
         self._nav: dict[str, QPushButton] = {}
         self._nav_labels: dict[str, str] = {}
-        self._nav_marks: dict[str, str] = {}
-        for key, label, mark in _PAGES:
+        self._nav_icons: dict[str, str] = {}
+        for key, label, icon_name in _PAGES:
             button = styled_button(label, f"nav{label}", kind="nav")
             button.setToolTip(label)
+            button.setAccessibleName(label)
+            # Clicking changes page; the focus ring is for keyboard users.
+            button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
             button.clicked.connect(lambda _checked=False, page=key: self.show_page(page))
             side_layout.addWidget(button)
             self._nav[key] = button
             self._nav_labels[key] = label
-            self._nav_marks[key] = mark
+            self._nav_icons[key] = icon_name
         side_layout.addStretch(1)
         self._version = QLabel(f"Version {__version__}")
         self._version.setObjectName("muted")
@@ -120,7 +129,7 @@ class MainWindow(QMainWindow):
         top_layout.setContentsMargins(scaled(16), scaled(12), scaled(20), scaled(12))
         top_layout.setSpacing(scaled(12))
         self._top_layout = top_layout
-        self._collapse = styled_button("☰", "collapseSidebar", kind="icon")
+        self._collapse = styled_button("", "collapseSidebar", kind="icon")
         self._collapse.setToolTip("Collapse sidebar (Ctrl+B)")
         self._collapse.setAccessibleName("Collapse sidebar")
         self._search = search_field("globalSearch", "Search accounts and transactions")
@@ -140,10 +149,6 @@ class MainWindow(QMainWindow):
         shell.addWidget(content, 1)
         self.setCentralWidget(root)
 
-        status_bar = QStatusBar(self)
-        status_bar.showMessage("Local storage  ·  Ready")
-        self.setStatusBar(status_bar)
-
         self._toast = Toast(root)
 
         self._collapse.clicked.connect(self.toggle_sidebar)
@@ -161,9 +166,11 @@ class MainWindow(QMainWindow):
 
         self.show_page("overview")
         self.apply_scale()
+        self._stack.setFocus()
 
     def show_page(self, name: str) -> None:
         self._stack.setCurrentWidget(self._page_hosts[name])
+        self._current_page = name
         for key, button in self._nav.items():
             button.setProperty("active", "true" if key == name else "false")
             button.style().unpolish(button)
@@ -176,9 +183,6 @@ class MainWindow(QMainWindow):
         self._accounts.refresh()
         self._transactions.refresh()
         self._settings.refresh()
-        status_bar = self.statusBar()
-        if status_bar is not None:
-            status_bar.showMessage(f"Local storage  ·  Ready  ·  Scale {current_scale()}%")
         if message:
             self._toast.show_message(message)
 
@@ -213,12 +217,14 @@ class MainWindow(QMainWindow):
         self._top_layout.setSpacing(scaled(12))
         self._search.setMaximumWidth(scaled(420))
         for table in self.findChildren(QTableWidget):
-            table.verticalHeader().setDefaultSectionSize(scaled(44))
+            table.verticalHeader().setDefaultSectionSize(scaled(ROW_HEIGHT))
             table.setMinimumHeight(scaled(180))
+            table.setIconSize(QSize(scaled(18), scaled(18)))
         self._overview.apply_scale()
         self._accounts.apply_scale()
         self._transactions.apply_scale()
         self._settings.apply_scale()
+        self._sync_icons()
         self._sync_responsive_layout()
 
     def resizeEvent(self, event: QResizeEvent) -> None:
@@ -255,6 +261,19 @@ class MainWindow(QMainWindow):
         zoom_reset.setContext(Qt.ShortcutContext.ApplicationShortcut)
         zoom_reset.activated.connect(self.zoom_reset)
 
+    def _sync_icons(self) -> None:
+        """Redraw shell icons for the current theme, scale, and page."""
+        tokens = self._context.theme_tokens()
+        size = scaled(20)
+        for key, button in self._nav.items():
+            color = tokens.accent_soft if key == self._current_page else tokens.text_muted
+            gap = 0 if self._collapsed else scaled(8)
+            set_button_icon(button, self._nav_icons[key], color, size, gap=gap)
+        for button in self.findChildren(QPushButton):
+            if button.property("role") == "create":
+                button.setIconSize(QSize(scaled(18) + scaled(4), scaled(18)))
+        set_button_icon(self._collapse, "panel-left", tokens.text_muted, size)
+
     def _set_scale(self, scale: int) -> None:
         saved = self._context.settings.set_ui_scale(scale)
         self._context.apply_scale(saved)
@@ -268,9 +287,10 @@ class MainWindow(QMainWindow):
         self._version.setVisible(not collapsed)
         for key, button in self._nav.items():
             button.setProperty("collapsed", "true" if collapsed else "false")
-            button.setText(self._nav_marks[key] if collapsed else self._nav_labels[key])
+            button.setText("" if collapsed else self._nav_labels[key])
             button.style().unpolish(button)
             button.style().polish(button)
+        self._sync_icons()
         self._collapse.setToolTip(
             "Expand sidebar (Ctrl+B)" if collapsed else "Collapse sidebar (Ctrl+B)"
         )

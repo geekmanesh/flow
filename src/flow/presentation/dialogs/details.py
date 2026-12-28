@@ -71,6 +71,10 @@ class AccountDetailsDialog(QDialog):
         layout.setSpacing(scaled(14))
         layout.addWidget(card)
         layout.addWidget(buttons)
+        # Enter must never start an edit or a void.
+        if close_button is not None:
+            close_button.setDefault(True)
+            close_button.setFocus()
 
     def _request_edit(self) -> None:
         self.edit_requested = True
@@ -129,6 +133,10 @@ class TransactionDetailsDialog(QDialog):
         layout.setSpacing(scaled(14))
         layout.addWidget(card)
         layout.addWidget(buttons)
+        # Enter must never start an edit or a void.
+        if close_button is not None:
+            close_button.setDefault(True)
+            close_button.setFocus()
 
     def _request_edit(self) -> None:
         self.edit_requested = True

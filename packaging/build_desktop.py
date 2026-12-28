@@ -66,6 +66,8 @@ def pyinstaller_command() -> list[str]:
         "PySide6.QtGui",
         "--hidden-import",
         "PySide6.QtWidgets",
+        "--hidden-import",
+        "PySide6.QtSvg",
         "--exclude-module",
         "PySide6.QtQml",
         "--exclude-module",
