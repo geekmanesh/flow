@@ -123,6 +123,21 @@ def data_table(object_name: str, headers: list[str]) -> QTableWidget:
     return table
 
 
+def selected_row(table: QTableWidget) -> int | None:
+    """Return the highlighted row, or None when nothing is highlighted."""
+    rows = table.selectionModel().selectedRows()
+    return rows[0].row() if rows else None
+
+
+def restore_selection(table: QTableWidget, row: int | None) -> None:
+    """Highlight ``row`` after a reload, or clear the highlight when it is None."""
+    if row is None:
+        table.setCurrentCell(-1, -1)
+        table.clearSelection()
+    elif row != selected_row(table):
+        table.selectRow(row)
+
+
 def scroll_page(content: QWidget) -> QScrollArea:
     area = QScrollArea()
     area.setWidgetResizable(True)

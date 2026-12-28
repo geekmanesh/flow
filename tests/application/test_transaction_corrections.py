@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from datetime import date
 from pathlib import Path
@@ -228,5 +229,36 @@ def test_edit_cannot_move_onto_archived_account(tmp_path: Path) -> None:
         assert str(stored.source_account_id) == cash_id
         assert transactions.balance(cash_id).amount_minor == 9000
         assert transactions.balance(bank_id).amount_minor == 10000
+    finally:
+        close(connection)
+
+
+def test_text_only_edit_keeps_previous_text_in_audit(tmp_path: Path) -> None:
+    connection, accounts, transactions = _services(tmp_path)
+    try:
+        expense = transactions.record_expense(
+            RecordExpenseCommand(
+                account_id=_open_account(accounts),
+                amount_major="10.00",
+                occurred_on=date(2026, 3, 3),
+                description="Groceries",
+                notes="Old note",
+            )
+        )
+        transactions.edit(
+            EditTransactionCommand(
+                transaction_id=str(expense.id),
+                amount_major="10.00",
+                occurred_on=date(2026, 3, 3),
+                description="Dinner",
+                notes="New note",
+            )
+        )
+        row = connection.execute(
+            "SELECT previous_state, new_state FROM ledger_audit WHERE action = 'updated'"
+        ).fetchone()
+        previous, new = json.loads(row[0]), json.loads(row[1])
+        assert (previous["description"], previous["notes"]) == ("Groceries", "Old note")
+        assert (new["description"], new["notes"]) == ("Dinner", "New note")
     finally:
         close(connection)

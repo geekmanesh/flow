@@ -48,15 +48,17 @@ def apply_theme(
     if scale is not None:
         set_current_scale(scale)
     load_application_fonts()
+    _CURRENT_MODE = mode
+    if mode == THEME_SYSTEM:
+        # Drop our own override first, otherwise Qt reports it as the system scheme.
+        application.styleHints().unsetColorScheme()
     tokens = resolve_theme(mode)
     _CURRENT = tokens
-    _CURRENT_MODE = mode
     applied_scale = current_scale()
     application.setStyle("Fusion")
-    if tokens.name == "light":
-        application.styleHints().setColorScheme(Qt.ColorScheme.Light)
-    else:
-        application.styleHints().setColorScheme(Qt.ColorScheme.Dark)
+    if mode != THEME_SYSTEM:
+        scheme = Qt.ColorScheme.Light if tokens.name == "light" else Qt.ColorScheme.Dark
+        application.styleHints().setColorScheme(scheme)
     application.setPalette(_palette(tokens))
     application.setFont(application_font(applied_scale))
     application.setStyleSheet(build_stylesheet(tokens, applied_scale))

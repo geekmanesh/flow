@@ -22,7 +22,9 @@ from flow.presentation.components.widgets import (
     data_table,
     empty_state,
     page_header,
+    restore_selection,
     search_field,
+    selected_row,
     styled_button,
 )
 from flow.presentation.context import AppContext
@@ -100,10 +102,15 @@ class AccountsPage(QWidget):
     def set_changed_handler(self, handler: Callable[[str], None]) -> None:
         self._changed = handler
 
+    def search_text(self) -> str:
+        return self._search.text()
+
     def set_search(self, query: str) -> None:
         self._search.setText(query)
 
     def refresh(self) -> None:
+        selected = self._selected()
+        selected_id = selected.id if selected is not None else None
         include_archived = self._show_archived.isChecked()
         self._balances = {
             str(account.id): balance
@@ -132,17 +139,25 @@ class AccountsPage(QWidget):
             self._table.setItem(row, 3, item)
             status = "Archived" if account.archived else "Active"
             self._table.setItem(row, 4, QTableWidgetItem(status))
+        restore_selection(
+            self._table,
+            next((row for row, item in enumerate(self._rows) if item.id == selected_id), None),
+        )
         header = self._table.horizontalHeaderItem(3)
         if header is not None:
             header.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        listed = self._context.accounts.list(include_archived=include_archived)
-        has_accounts = bool(listed)
+        known = self._context.accounts.list(include_archived=True)
+        has_accounts = bool(known)
+        all_archived = has_accounts and all(account.archived for account in known)
         has_rows = bool(self._rows)
         self._toolbar.setVisible(has_accounts)
         self._table.setVisible(has_rows)
         self._empty.setVisible(not has_rows)
         self._empty_create.setVisible(not has_accounts)
-        self._set_empty_copy(has_accounts=has_accounts)
+        self._set_empty_copy(
+            has_accounts=has_accounts,
+            only_hidden=all_archived and not include_archived,
+        )
         self._sync_actions()
 
     def create_account(self) -> None:
@@ -213,8 +228,8 @@ class AccountsPage(QWidget):
         self._notify("Account restored")
 
     def _selected(self) -> Account | None:
-        row = self._table.currentRow()
-        if row < 0 or row >= len(self._rows):
+        row = selected_row(self._table)
+        if row is None or row >= len(self._rows):
             return None
         return self._rows[row]
 
@@ -228,7 +243,7 @@ class AccountsPage(QWidget):
         self._archive.setEnabled(account is not None and not account.archived)
         self._restore.setEnabled(account is not None and account.archived)
 
-    def _set_empty_copy(self, *, has_accounts: bool) -> None:
+    def _set_empty_copy(self, *, has_accounts: bool, only_hidden: bool) -> None:
         heading = self._empty.findChild(QLabel, "emptyTitle")
         detail = None
         for child in self._empty.findChildren(QLabel):
@@ -236,6 +251,11 @@ class AccountsPage(QWidget):
                 detail = child
                 break
         if heading is None:
+            return
+        if only_hidden:
+            heading.setText("All accounts are archived")
+            if detail is not None:
+                detail.setText("Turn on Show archived to view or restore them.")
             return
         if has_accounts:
             heading.setText("No matching accounts")

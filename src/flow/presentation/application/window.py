@@ -43,6 +43,8 @@ class MainWindow(QMainWindow):
         self._context = context
         self._collapsed = False
         self._auto_collapsed = False
+        self._compact = False
+        self._applied_search = ""
         self.setWindowTitle("flow")
         self.setMinimumSize(scaled(800), scaled(560))
         self.resize(scaled(1280), scaled(840))
@@ -146,6 +148,7 @@ class MainWindow(QMainWindow):
 
         self._collapse.clicked.connect(self.toggle_sidebar)
         self._search.returnPressed.connect(self._run_search)
+        self._search.textChanged.connect(self._clear_search)
         QShortcut(QKeySequence("Ctrl+N"), self, self.create_transaction)
         QShortcut(QKeySequence("Ctrl+Shift+N"), self, self.create_account)
         QShortcut(QKeySequence("Ctrl+K"), self, self._focus_search)
@@ -274,12 +277,15 @@ class MainWindow(QMainWindow):
 
     def _sync_responsive_layout(self) -> None:
         compact = self.width() < scaled(1040)
-        if compact and not self._collapsed:
-            self._auto_collapsed = True
-            self._set_collapsed(True)
-        elif not compact and self._auto_collapsed:
-            self._auto_collapsed = False
-            self._set_collapsed(False)
+        # React only when crossing the breakpoint so a manual toggle is kept.
+        if compact != self._compact:
+            self._compact = compact
+            if compact and not self._collapsed:
+                self._auto_collapsed = True
+                self._set_collapsed(True)
+            elif not compact and self._auto_collapsed:
+                self._auto_collapsed = False
+                self._set_collapsed(False)
         self._overview.relayout_metrics()
 
     def _focus_search(self) -> None:
@@ -290,6 +296,7 @@ class MainWindow(QMainWindow):
         query = self._search.text().strip()
         if not query:
             return
+        self._applied_search = query
         self._accounts.set_search(query)
         self._transactions.set_search(query)
         account_hits = [
@@ -301,6 +308,15 @@ class MainWindow(QMainWindow):
             self.show_page("accounts")
             return
         self.show_page("transactions")
+
+    def _clear_search(self, text: str) -> None:
+        """Drop the page filters set by global search once its text is emptied."""
+        if text.strip() or not self._applied_search:
+            return
+        for page in (self._accounts, self._transactions):
+            if page.search_text() == self._applied_search:
+                page.set_search("")
+        self._applied_search = ""
 
     def _transactions_match(self, query: str) -> bool:
         needle = query.lower()

@@ -20,7 +20,7 @@ from flow.domain.accounts import Account, AccountType
 from flow.domain.currency import Currency, registered_currency_codes
 from flow.domain.money import Money
 from flow.presentation.design.scale import scaled
-from flow.presentation.formatters import ACCOUNT_TYPE_LABELS
+from flow.presentation.formatters import ACCOUNT_TYPE_LABELS, parse_amount_text
 
 
 class AccountDialog(QDialog):
@@ -117,7 +117,7 @@ class AccountDialog(QDialog):
             name=self._name.text(),
             account_type=account_type,
             currency_code=str(self._currency.currentData()),
-            opening_balance_major=self._opening.text().strip() or "0",
+            opening_balance_major=parse_amount_text(self._opening.text()) or "0",
             description=self._description.toPlainText(),
         )
 
@@ -140,7 +140,7 @@ class AccountDialog(QDialog):
             return None
         try:
             currency = Currency.from_code(str(self._currency.currentData()))
-            Money.from_major(self._opening.text().strip() or "0", currency)
+            Money.from_major(parse_amount_text(self._opening.text()) or "0", currency)
         except FlowError as exc:
             return str(exc)
         return None

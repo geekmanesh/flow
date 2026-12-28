@@ -12,4 +12,4 @@ The default body size is 16px at 100% scale, with medium weight for readability.
 
 Interface scale is a persisted setting from 80% to 200%. `Ctrl++` and `Ctrl+Shift++` enlarge the whole window, `Ctrl+-` reduces it, and `Ctrl+0` restores 100%. Fonts, spacing, sidebar width, tables, and dialogs follow the same scale.
 
-When the window is narrower than the compact breakpoint, the sidebar collapses so the ledger pages keep usable width. Overview totals wrap onto extra rows when the content area is tight.
+When the window is narrower than the compact breakpoint, the sidebar collapses so the ledger pages keep usable width. It can still be expanded by hand, and stays expanded until the window crosses the breakpoint again. Overview totals wrap onto extra rows when the content area is tight.

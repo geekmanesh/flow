@@ -57,7 +57,7 @@ Schema changes are versioned and applied transactionally at startup. A backup is
 
 ## 11. Audit history
 
-Important financial mutations record action, entity, previous state, new state, and timestamp. Application logs must not contain balances, account numbers, or other sensitive financial details.
+Important financial mutations record action, entity, previous state, new state, and timestamp. Transaction states include the description, notes, and tags, so text corrections stay traceable. Application logs must not contain balances, account numbers, or other sensitive financial details.
 
 ## 12. Rollback
 

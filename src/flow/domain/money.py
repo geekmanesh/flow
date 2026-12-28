@@ -11,6 +11,10 @@ from flow.domain.errors import CurrencyMismatchError, InvalidMoneyError
 
 _INTEGER_TYPES = (int,)
 
+# Amounts are stored as signed 64-bit integers.
+_MAX_ENTERED_MINOR = 2**63 - 1
+_MAX_ENTERED_DIGITS = len(str(_MAX_ENTERED_MINOR))
+
 
 def _require_int(value: object, *, label: str) -> int:
     if isinstance(value, bool) or not isinstance(value, _INTEGER_TYPES):
@@ -72,6 +76,10 @@ class Money:
         Floating-point values are never accepted.
         """
         decimal_amount = _to_decimal(amount)
+        # Check the magnitude first: quantize() fails on values beyond the decimal context.
+        whole_digits = decimal_amount.adjusted() + 1 + currency.minor_units
+        if not decimal_amount.is_zero() and whole_digits > _MAX_ENTERED_DIGITS:
+            raise InvalidMoneyError("Monetary amount is too large.")
         quantizer = Decimal(1).scaleb(-currency.minor_units)
         if rounding is None:
             quantized = decimal_amount.quantize(quantizer)
@@ -83,6 +91,8 @@ class Money:
             quantized = decimal_amount.quantize(quantizer, rounding=rounding)
 
         minor = int(quantized.scaleb(currency.minor_units))
+        if abs(minor) > _MAX_ENTERED_MINOR:
+            raise InvalidMoneyError("Monetary amount is too large.")
         return cls(minor, currency)
 
     def _ensure_same_currency(self, other: Money) -> None:

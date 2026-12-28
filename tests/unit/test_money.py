@@ -75,3 +75,16 @@ def test_sign_helpers() -> None:
     assert Money.from_minor(1, USD).is_positive
     assert Money.from_minor(-1, USD).is_negative
     assert abs(Money.from_minor(-250, USD)).amount_minor == 250
+
+
+@pytest.mark.parametrize("amount", ["1e30", "-1e30", "1e999999999", "99999999999999999999"])
+def test_amounts_beyond_storage_range_are_rejected(amount: str) -> None:
+    with pytest.raises(InvalidMoneyError, match="too large"):
+        Money.from_major(amount, Currency.from_code("USD"))
+
+
+def test_largest_storable_amount_is_accepted() -> None:
+    dollars = Currency.from_code("USD")
+    assert Money.from_major("92233720368547758.07", dollars).amount_minor == 2**63 - 1
+    with pytest.raises(InvalidMoneyError, match="too large"):
+        Money.from_major("92233720368547758.08", dollars)
