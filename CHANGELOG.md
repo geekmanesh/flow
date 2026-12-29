@@ -9,6 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 <!-- version list -->
 
+## [0.4.0] - 2026-12-29
 ## [0.3.0] - 2026-12-26
 
 ### Added

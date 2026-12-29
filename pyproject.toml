@@ -1,6 +1,6 @@
 [project]
 name = "flow"
-version = "0.3.0"
+version = "0.4.0"
 description = "Offline-first personal budgeting desktop application"
 readme = "README.md"
 authors = [
