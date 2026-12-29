@@ -14,7 +14,7 @@ from flow.application.settings.use_cases import (
 )
 from flow.domain.currency import registered_currency_codes
 from flow.presentation.components.feedback import show_error
-from flow.presentation.components.widgets import apply_page_layout, page_header
+from flow.presentation.components.widgets import apply_page_layout, page_header, section_title
 from flow.presentation.context import AppContext
 from flow.presentation.design.scale import scaled
 
@@ -28,7 +28,7 @@ class SettingsPage(QWidget):
         self.setObjectName("pageSettings")
         self._changed: Callable[[str], None] | None = None
 
-        header = page_header("Settings", "Appearance and defaults stay on this device.")
+        header = page_header("Settings", "How flow looks and which currency comes first.")
         self._theme = QComboBox()
         self._theme.setObjectName("themeSelect")
         self._theme.setMaximumWidth(scaled(280))
@@ -51,14 +51,15 @@ class SettingsPage(QWidget):
         appearance_layout = QVBoxLayout(appearance)
         appearance_layout.setContentsMargins(20, 18, 20, 18)
         appearance_layout.setSpacing(12)
-        appearance_title = QLabel("Appearance")
-        appearance_title.setObjectName("pageSubtitle")
+        appearance_title = section_title("Preferences")
         form = QFormLayout()
         form.setSpacing(12)
         form.addRow("Theme", self._theme)
         form.addRow("Interface scale", self._scale)
         form.addRow("Default currency", self._currency)
-        scale_hint = QLabel("Scale the whole app with Ctrl++, Ctrl+Shift++, Ctrl+-, or Ctrl+0.")
+        scale_hint = QLabel(
+            "Press Ctrl++ or Ctrl+- to change the scale from any page, and Ctrl+0 to reset it."
+        )
         scale_hint.setObjectName("muted")
         scale_hint.setWordWrap(True)
         appearance_layout.addWidget(appearance_title)
@@ -72,8 +73,7 @@ class SettingsPage(QWidget):
         storage_layout = QVBoxLayout(storage)
         storage_layout.setContentsMargins(20, 18, 20, 18)
         storage_layout.setSpacing(8)
-        storage_title = QLabel("Local storage")
-        storage_title.setObjectName("pageSubtitle")
+        storage_title = section_title("Your data")
         storage_body = QLabel(
             "Financial data stays on this computer. The local database is not encrypted."
         )
@@ -82,6 +82,7 @@ class SettingsPage(QWidget):
         storage_layout.addWidget(storage_title)
         storage_layout.addWidget(storage_body)
         self._storage_layout = storage_layout
+        self._cards = (appearance, storage)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 24, 28, 24)
@@ -107,6 +108,8 @@ class SettingsPage(QWidget):
         self._appearance_form.setSpacing(scaled(12))
         self._storage_layout.setContentsMargins(scaled(20), scaled(18), scaled(20), scaled(18))
         self._storage_layout.setSpacing(scaled(8))
+        for card in self._cards:
+            card.setMaximumWidth(scaled(760))
 
     def set_changed_handler(self, handler: Callable[[str], None]) -> None:
         self._changed = handler

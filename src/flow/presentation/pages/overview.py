@@ -8,23 +8,24 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
-    QLabel,
     QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
 from flow.domain.accounts import Account
 from flow.domain.money import Money
-from flow.domain.transactions import LedgerTransaction
+from flow.domain.transactions import LedgerTransaction, TransactionStatus
+from flow.presentation.components.glyphs import account_icon, transaction_icon
 from flow.presentation.components.widgets import (
     apply_page_layout,
+    create_button,
     data_table,
     empty_state,
     metric_card,
     page_header,
-    styled_button,
+    section_title,
+    table_cell,
 )
 from flow.presentation.context import AppContext
 from flow.presentation.design.scale import scaled
@@ -49,13 +50,13 @@ class OverviewPage(QWidget):
         self._open_accounts: Callable[[], None] | None = None
         self._open_transactions: Callable[[], None] | None = None
 
-        self._new_account = styled_button("New account", "overviewNewAccount", kind="primary")
-        self._new_transaction = styled_button("New transaction", "overviewNewTransaction")
+        self._new_account = create_button("New account", "overviewNewAccount", kind="secondary")
+        self._new_transaction = create_button("New transaction", "overviewNewTransaction")
         header = page_header(
             "Overview",
-            "Balances come from the posted ledger.",
-            self._new_transaction,
+            "What you hold, kept separate for each currency.",
             self._new_account,
+            self._new_transaction,
         )
 
         self._metrics_host = QWidget()
@@ -64,12 +65,13 @@ class OverviewPage(QWidget):
         self._metrics.setSpacing(scaled(12))
         self._metric_cards: list[QFrame] = []
         self._accounts = data_table("overviewAccounts", ["Account", "Type", "Balance"])
-        self._recent = data_table("overviewRecent", ["Date", "Type", "Description", "Amount"])
+        self._recent = data_table(
+            "overviewRecent", ["Date", "Type", "Description", "Amount"], stretch=(2,)
+        )
 
-        self._empty_create = styled_button(
+        self._empty_create = create_button(
             "Create first account",
             "overviewEmptyCreate",
-            kind="primary",
         )
         self._empty = empty_state(
             "Start with an account",
@@ -82,10 +84,12 @@ class OverviewPage(QWidget):
         layout.setSpacing(scaled(16))
         layout.addWidget(header)
         layout.addWidget(self._metrics_host)
-        self._accounts_label = QLabel("Accounts")
+        self._accounts_label = section_title("Accounts")
+        self._accounts_label.setContentsMargins(0, scaled(12), 0, 0)
         layout.addWidget(self._accounts_label)
         layout.addWidget(self._accounts)
-        self._recent_label = QLabel("Recent activity")
+        self._recent_label = section_title("Recent activity")
+        self._recent_label.setContentsMargins(0, scaled(12), 0, 0)
         layout.addWidget(self._recent_label)
         layout.addWidget(self._recent)
         layout.addWidget(self._empty, 1)
@@ -109,8 +113,17 @@ class OverviewPage(QWidget):
         columns = max(1, available // scaled(220))
         for card in self._metric_cards:
             self._metrics.removeWidget(card)
-        for index, card in enumerate(self._metric_cards):
+        # The lead card shares its row only when every other total fits beside it.
+        others = len(self._metric_cards) - 1
+        lead_span = columns - others
+        if lead_span < 2:
+            columns = min(columns, others)
+            lead_span = columns
+        self._metrics.addWidget(self._metric_cards[0], 0, 0, 1, lead_span)
+        for index, card in enumerate(self._metric_cards[1:], start=lead_span):
             self._metrics.addWidget(card, index // columns, index % columns)
+        for column in range(max(columns, self._metrics.columnCount())):
+            self._metrics.setColumnStretch(column, 1 if column < columns else 0)
 
     def bind_actions(
         self,
@@ -158,20 +171,36 @@ class OverviewPage(QWidget):
         for _account, balance in balances:
             current = totals.get(balance.currency.code)
             totals[balance.currency.code] = balance if current is None else current + balance
-        for code, total in sorted(totals.items()):
-            card = metric_card(f"Total {code}", format_money(total), f"overviewTotal{code}")
+        lead = self._lead_currency(balances)
+        for code, total in sorted(totals.items(), key=lambda item: (item[0] != lead, item[0])):
+            count = sum(balance.currency.code == code for _account, balance in balances)
+            card = metric_card(
+                f"Total {code}",
+                format_money(total),
+                f"overviewTotal{code}",
+                detail="1 account" if count == 1 else f"{count} accounts",
+                lead=code == lead,
+            )
             self._metric_cards.append(card)
         self.relayout_metrics()
 
+    def _lead_currency(self, balances: list[tuple[Account, Money]]) -> str:
+        """Prefer the default currency, then the one most accounts use."""
+        codes = [balance.currency.code for _account, balance in balances]
+        default = self._context.settings.default_currency()
+        if default in codes:
+            return default
+        return max(sorted(set(codes)), key=codes.count)
+
     def _fill_accounts(self, balances: list[tuple[Account, Money]]) -> None:
+        tokens = self._context.theme_tokens()
         self._accounts.setRowCount(len(balances))
         for row, (account, balance) in enumerate(balances):
-            self._accounts.setItem(row, 0, QTableWidgetItem(account.name))
+            glyph = account_icon(account.account_type, tokens)
             type_label = account_type_label(account.account_type)
-            self._accounts.setItem(row, 1, QTableWidgetItem(type_label))
-            item = QTableWidgetItem(format_money(balance))
-            item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            self._accounts.setItem(row, 2, item)
+            self._accounts.setItem(row, 0, table_cell(account.name, glyph=glyph))
+            self._accounts.setItem(row, 1, table_cell(type_label, color=tokens.text_muted))
+            self._accounts.setItem(row, 2, table_cell(format_money(balance), numeric=True))
         header = self._accounts.horizontalHeaderItem(2)
         if header is not None:
             header.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -181,17 +210,24 @@ class OverviewPage(QWidget):
         self._recent.setRowCount(len(history))
         tokens = self._context.theme_tokens()
         for row, transaction in enumerate(history):
-            self._recent.setItem(row, 0, QTableWidgetItem(format_date(transaction.occurred_on)))
-            self._recent.setItem(
-                row,
-                1,
-                QTableWidgetItem(transaction_type_label(transaction.transaction_type)),
+            voided = transaction.status is TransactionStatus.VOIDED
+            occurred_on = format_date(transaction.occurred_on)
+            cells = (
+                table_cell(occurred_on, color=tokens.text_muted),
+                table_cell(
+                    transaction_type_label(transaction.transaction_type),
+                    glyph=transaction_icon(transaction, tokens),
+                ),
+                table_cell(transaction.description or "—"),
+                table_cell(
+                    format_money(transaction.amount),
+                    color=amount_color(transaction, tokens).name(),
+                    numeric=True,
+                    struck=voided,
+                ),
             )
-            self._recent.setItem(row, 2, QTableWidgetItem(transaction.description or "—"))
-            amount = QTableWidgetItem(format_money(transaction.amount))
-            amount.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            amount.setForeground(amount_color(transaction, tokens))
-            self._recent.setItem(row, 3, amount)
+            for column, cell in enumerate(cells):
+                self._recent.setItem(row, column, cell)
         header = self._recent.horizontalHeaderItem(3)
         if header is not None:
             header.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -215,8 +251,7 @@ class OverviewPage(QWidget):
 
 
 def _fit_table(table: QTableWidget) -> None:
-    rows = max(table.rowCount(), 3)
-    header = max(table.horizontalHeader().height(), scaled(40))
+    rows = max(table.rowCount(), 1)
+    header = max(table.horizontalHeader().height(), scaled(38))
     row_height = table.verticalHeader().defaultSectionSize()
-    table.setMinimumHeight(header + rows * row_height + scaled(12))
-    table.setMaximumHeight(header + max(table.rowCount(), 1) * row_height + scaled(12))
+    table.setFixedHeight(header + rows * row_height + scaled(16))

@@ -191,6 +191,11 @@ def serialize_transaction(transaction: LedgerTransaction) -> str:
         "destination_account_id": _optional_str(transaction.destination_account_id),
         "status": transaction.status.value,
         "occurred_on": transaction.occurred_on.isoformat(),
+        "category_id": _optional_str(transaction.category_id),
+        "contact_id": _optional_str(transaction.contact_id),
+        "description": transaction.description,
+        "notes": transaction.notes,
+        "tags": sorted(transaction.tags),
     }
     return json.dumps(payload, separators=(",", ":"), sort_keys=True)
 

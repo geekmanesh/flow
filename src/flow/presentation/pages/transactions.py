@@ -12,7 +12,6 @@ from PySide6.QtWidgets import (
     QDateEdit,
     QHBoxLayout,
     QLabel,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -21,13 +20,18 @@ from flow.core.errors import ValidationError
 from flow.domain.accounts import Account
 from flow.domain.transactions import LedgerTransaction, TransactionStatus, TransactionType
 from flow.presentation.components.feedback import confirm, show_error
+from flow.presentation.components.glyphs import transaction_icon
 from flow.presentation.components.widgets import (
     apply_page_layout,
+    create_button,
     data_table,
     empty_state,
     page_header,
+    restore_selection,
     search_field,
+    selected_row,
     styled_button,
+    table_cell,
 )
 from flow.presentation.context import AppContext
 from flow.presentation.dialogs.details import TransactionDetailsDialog
@@ -53,10 +57,10 @@ class TransactionsPage(QWidget):
         self._rows: list[LedgerTransaction] = []
         self._accounts: dict[str, Account] = {}
 
-        self._create = styled_button("New transaction", "newTransaction", kind="primary")
+        self._create = create_button("New transaction", "newTransaction")
         header = page_header(
             "Transactions",
-            "Posted activity updates balances. Voided rows stay in history.",
+            "Money in, money out, and transfers. Voided entries stay listed.",
             self._create,
         )
 
@@ -100,26 +104,26 @@ class TransactionsPage(QWidget):
         top.addWidget(self._search, 1)
         top.addWidget(self._type_filter)
         top.addWidget(self._account_filter)
-        top.addWidget(self._details)
-        top.addWidget(self._edit)
-        top.addWidget(self._void)
         dates = QHBoxLayout()
         dates.addWidget(self._all_dates)
         dates.addWidget(self._start)
         dates.addWidget(self._end)
         dates.addStretch(1)
+        dates.addWidget(self._details)
+        dates.addWidget(self._edit)
+        dates.addWidget(self._void)
         filters.addLayout(top)
         filters.addLayout(dates)
 
         self._table = data_table(
             "tableTransactions",
             ["Date", "Type", "Account", "Description", "Amount", "Status"],
+            stretch=(2, 3),
         )
 
-        self._empty_create = styled_button(
+        self._empty_create = create_button(
             "Record transaction",
             "emptyCreateTransaction",
-            kind="primary",
         )
         self._empty = empty_state(
             "No transactions yet",
@@ -160,10 +164,15 @@ class TransactionsPage(QWidget):
     def set_open_accounts_handler(self, handler: Callable[[], None]) -> None:
         self._open_accounts = handler
 
+    def search_text(self) -> str:
+        return self._search.text()
+
     def set_search(self, query: str) -> None:
         self._search.setText(query)
 
     def refresh(self) -> None:
+        selected = self._selected()
+        selected_id = selected.id if selected is not None else None
         accounts = self._context.accounts.list(include_archived=True)
         self._accounts = {str(account.id): account for account in accounts}
         self._reload_account_filter(accounts)
@@ -186,19 +195,29 @@ class TransactionsPage(QWidget):
         tokens = self._context.theme_tokens()
         self._table.setRowCount(len(self._rows))
         for row, transaction in enumerate(self._rows):
-            self._table.setItem(row, 0, QTableWidgetItem(format_date(transaction.occurred_on)))
-            self._table.setItem(
-                row,
-                1,
-                QTableWidgetItem(transaction_type_label(transaction.transaction_type)),
+            voided = transaction.status is TransactionStatus.VOIDED
+            cells = (
+                table_cell(format_date(transaction.occurred_on), color=tokens.text_muted),
+                table_cell(
+                    transaction_type_label(transaction.transaction_type),
+                    glyph=transaction_icon(transaction, tokens),
+                ),
+                table_cell(self._account_label(transaction)),
+                table_cell(transaction.description or "—"),
+                table_cell(
+                    format_money(transaction.amount),
+                    color=amount_color(transaction, tokens).name(),
+                    numeric=True,
+                    struck=voided,
+                ),
+                table_cell(status_label(transaction.status), color=tokens.text_muted),
             )
-            self._table.setItem(row, 2, QTableWidgetItem(self._account_label(transaction)))
-            self._table.setItem(row, 3, QTableWidgetItem(transaction.description or "—"))
-            amount = QTableWidgetItem(format_money(transaction.amount))
-            amount.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            amount.setForeground(amount_color(transaction, tokens))
-            self._table.setItem(row, 4, amount)
-            self._table.setItem(row, 5, QTableWidgetItem(status_label(transaction.status)))
+            for column, cell in enumerate(cells):
+                self._table.setItem(row, column, cell)
+        restore_selection(
+            self._table,
+            next((row for row, item in enumerate(self._rows) if item.id == selected_id), None),
+        )
         header = self._table.horizontalHeaderItem(4)
         if header is not None:
             header.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -208,7 +227,7 @@ class TransactionsPage(QWidget):
         has_rows = bool(self._rows)
         self._create.setEnabled(has_accounts)
         self._empty_create.setEnabled(has_accounts)
-        self._filters.setVisible(has_accounts)
+        self._filters.setVisible(bool(accounts))
         self._table.setVisible(has_rows)
         self._empty.setVisible(not has_rows)
         self._set_empty_copy(has_history=has_history, has_accounts=has_accounts)
@@ -269,7 +288,7 @@ class TransactionsPage(QWidget):
         if not confirm(
             self,
             "Void transaction",
-            "Void this transaction? It stays in history and no longer affects balances.",
+            f"Void {_describe(transaction)}? It stays in history and no longer affects balances.",
         ):
             return
         try:
@@ -317,8 +336,8 @@ class TransactionsPage(QWidget):
         return query in self._account_label(transaction).lower()
 
     def _selected(self) -> LedgerTransaction | None:
-        row = self._table.currentRow()
-        if row < 0 or row >= len(self._rows):
+        row = selected_row(self._table)
+        if row is None or row >= len(self._rows):
             return None
         return self._rows[row]
 
@@ -393,3 +412,13 @@ class TransactionsPage(QWidget):
         self.refresh()
         if self._changed is not None:
             self._changed(message)
+
+
+def _describe(transaction: LedgerTransaction) -> str:
+    summary = (
+        f"{transaction_type_label(transaction.transaction_type).lower()} of "
+        f"{format_money(transaction.amount)} on {format_date(transaction.occurred_on)}"
+    )
+    if transaction.description:
+        return f"{summary} ({transaction.description})"
+    return summary

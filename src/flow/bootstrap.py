@@ -7,18 +7,25 @@ layers must remain free of Qt and SQLite imports.
 from __future__ import annotations
 
 import sys
+import traceback
 from collections.abc import Sequence
 
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from flow import __version__
 from flow.application.accounts.use_cases import AccountService
-from flow.application.settings.use_cases import SettingsService
+from flow.application.settings.use_cases import THEME_SYSTEM, SettingsService
 from flow.application.transactions.use_cases import TransactionService
 from flow.core.clock import SystemClock
+from flow.core.errors import FlowError
 from flow.infrastructure.database.factory import sqlite_uow_factory
 from flow.infrastructure.database.initialize import initialize_storage
-from flow.presentation.application.theme import apply_dark_theme, apply_theme, current_tokens
+from flow.presentation.application.theme import (
+    apply_dark_theme,
+    apply_theme,
+    current_theme_mode,
+    current_tokens,
+)
 from flow.presentation.application.window import MainWindow
 from flow.presentation.context import AppContext
 
@@ -44,7 +51,13 @@ def create_application(argv: Sequence[str] | None = None) -> QApplication:
 def run(argv: Sequence[str] | None = None) -> int:
     """Create the main window and run the desktop application."""
     application = create_application(argv)
-    storage = initialize_storage()
+    try:
+        storage = initialize_storage()
+    except (FlowError, OSError) as exc:
+        traceback.print_exc()
+        reason = str(exc) if isinstance(exc, FlowError) else "The data folder is not accessible."
+        QMessageBox.critical(None, "flow", f"flow could not start. {reason}")
+        return 1
     try:
         factory = sqlite_uow_factory(storage.connection)
         clock = SystemClock()
@@ -61,6 +74,13 @@ def run(argv: Sequence[str] | None = None) -> int:
             apply_theme(application, settings.theme(), scale)
             if window_holder:
                 window_holder[0].apply_scale()
+
+        def follow_system_theme() -> None:
+            if current_theme_mode() == THEME_SYSTEM and window_holder:
+                apply_theme(application, THEME_SYSTEM)
+                window_holder[0].refresh()
+
+        application.styleHints().colorSchemeChanged.connect(follow_system_theme)
 
         window = MainWindow(
             AppContext(

@@ -19,6 +19,8 @@ class ThemeTokens:
     text_muted: str
     accent: str
     accent_text: str
+    accent_hover: str
+    accent_soft: str
     success: str
     danger: str
     warning: str
@@ -27,46 +29,53 @@ class ThemeTokens:
     selection: str
     focus: str
     overlay: str
+    overlay_text: str
 
 
 DARK = ThemeTokens(
     name="dark",
-    background="#121417",
-    sidebar="#0e1013",
-    surface="#1a1d22",
-    surface_alt="#22262c",
-    border="#2c3138",
-    text="#e8eaed",
-    text_muted="#9aa0a6",
-    accent="#6ea8fe",
-    accent_text="#0b1220",
-    success="#3dd68c",
-    danger="#f07178",
+    background="#151922",
+    sidebar="#10141b",
+    surface="#1c212c",
+    surface_alt="#262d3a",
+    border="#2c3442",
+    text="#e9ecf2",
+    text_muted="#9ba5b7",
+    accent="#3a6fe0",
+    accent_text="#ffffff",
+    accent_hover="#3262cc",
+    accent_soft="#8db4ff",
+    success="#4fd394",
+    danger="#ff8a8f",
     warning="#e6b450",
-    input="#16191e",
-    hover="#262b32",
-    selection="#243044",
-    focus="#8bb8ff",
-    overlay="#0b0d10",
+    input="#181d27",
+    hover="#232a37",
+    selection="#24324f",
+    focus="#8db4ff",
+    overlay="#e9ecf2",
+    overlay_text="#151922",
 )
 
 LIGHT = ThemeTokens(
     name="light",
-    background="#f3f5f7",
-    sidebar="#ffffff",
+    background="#f5f7fa",
+    sidebar="#ebeff5",
     surface="#ffffff",
-    surface_alt="#f7f8fa",
-    border="#e1e5ea",
-    text="#1b1f24",
-    text_muted="#5f6770",
-    accent="#2f6fed",
+    surface_alt="#edf0f5",
+    border="#dde2ea",
+    text="#171c26",
+    text_muted="#586274",
+    accent="#2b5fd3",
     accent_text="#ffffff",
-    success="#1f8f57",
-    danger="#c43c45",
-    warning="#9a6b12",
+    accent_hover="#214fb5",
+    accent_soft="#2b5fd3",
+    success="#18794a",
+    danger="#bf343e",
+    warning="#8a5d0c",
     input="#ffffff",
-    hover="#eef2f6",
-    selection="#e4edff",
-    focus="#2f6fed",
-    overlay="#1b1f24",
+    hover="#e1e7f0",
+    selection="#dde8ff",
+    focus="#2b5fd3",
+    overlay="#1d2430",
+    overlay_text="#ffffff",
 )

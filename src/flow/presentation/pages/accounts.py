@@ -9,7 +9,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QHBoxLayout,
     QLabel,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -17,13 +16,18 @@ from PySide6.QtWidgets import (
 from flow.domain.accounts import Account
 from flow.domain.money import Money
 from flow.presentation.components.feedback import confirm, show_error
+from flow.presentation.components.glyphs import account_icon
 from flow.presentation.components.widgets import (
     apply_page_layout,
+    create_button,
     data_table,
     empty_state,
     page_header,
+    restore_selection,
     search_field,
+    selected_row,
     styled_button,
+    table_cell,
 )
 from flow.presentation.context import AppContext
 from flow.presentation.dialogs.account_dialog import AccountDialog
@@ -40,8 +44,10 @@ class AccountsPage(QWidget):
         self.setObjectName("pageAccounts")
         self._changed: Callable[[str], None] | None = None
 
-        self._create = styled_button("New account", "newAccount", kind="primary")
-        header = page_header("Accounts", "Each account keeps one currency.", self._create)
+        self._create = create_button("New account", "newAccount")
+        header = page_header(
+            "Accounts", "The places you keep money. Each one holds a single currency.", self._create
+        )
         self._search = search_field("accountSearch", "Search accounts")
         self._show_archived = QCheckBox("Show archived")
         self._show_archived.setObjectName("showArchived")
@@ -53,6 +59,7 @@ class AccountsPage(QWidget):
         self._toolbar = QWidget()
         toolbar = QHBoxLayout(self._toolbar)
         toolbar.setContentsMargins(0, 0, 0, 0)
+        toolbar.setSpacing(10)
         toolbar.addWidget(self._search, 1)
         toolbar.addWidget(self._show_archived)
         toolbar.addWidget(self._details)
@@ -65,7 +72,7 @@ class AccountsPage(QWidget):
             ["Name", "Type", "Currency", "Balance", "Status"],
         )
 
-        self._empty_create = styled_button("Create account", "emptyCreateAccount", kind="primary")
+        self._empty_create = create_button("Create account", "emptyCreateAccount")
         self._empty = empty_state(
             "No accounts yet",
             "Add the places you keep money. Opening balances become the starting ledger.",
@@ -100,10 +107,15 @@ class AccountsPage(QWidget):
     def set_changed_handler(self, handler: Callable[[str], None]) -> None:
         self._changed = handler
 
+    def search_text(self) -> str:
+        return self._search.text()
+
     def set_search(self, query: str) -> None:
         self._search.setText(query)
 
     def refresh(self) -> None:
+        selected = self._selected()
+        selected_id = selected.id if selected is not None else None
         include_archived = self._show_archived.isChecked()
         self._balances = {
             str(account.id): balance
@@ -121,28 +133,40 @@ class AccountsPage(QWidget):
             ]
         self._rows = accounts
         self._table.setRowCount(len(self._rows))
+        tokens = self._context.theme_tokens()
         for row, account in enumerate(self._rows):
-            self._table.setItem(row, 0, QTableWidgetItem(account.name))
-            self._table.setItem(row, 1, QTableWidgetItem(account_type_label(account.account_type)))
-            self._table.setItem(row, 2, QTableWidgetItem(account.currency.code))
             balance = self._balances.get(str(account.id))
-            amount = format_money(balance) if balance is not None else "—"
-            item = QTableWidgetItem(amount)
-            item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            self._table.setItem(row, 3, item)
-            status = "Archived" if account.archived else "Active"
-            self._table.setItem(row, 4, QTableWidgetItem(status))
+            cells = (
+                table_cell(account.name, glyph=account_icon(account.account_type, tokens)),
+                table_cell(account_type_label(account.account_type), color=tokens.text_muted),
+                table_cell(account.currency.code, color=tokens.text_muted),
+                table_cell(format_money(balance) if balance is not None else "—", numeric=True),
+                table_cell(
+                    "Archived" if account.archived else "Active",
+                    color=tokens.text_muted,
+                ),
+            )
+            for column, cell in enumerate(cells):
+                self._table.setItem(row, column, cell)
+        restore_selection(
+            self._table,
+            next((row for row, item in enumerate(self._rows) if item.id == selected_id), None),
+        )
         header = self._table.horizontalHeaderItem(3)
         if header is not None:
             header.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        listed = self._context.accounts.list(include_archived=include_archived)
-        has_accounts = bool(listed)
+        known = self._context.accounts.list(include_archived=True)
+        has_accounts = bool(known)
+        all_archived = has_accounts and all(account.archived for account in known)
         has_rows = bool(self._rows)
         self._toolbar.setVisible(has_accounts)
         self._table.setVisible(has_rows)
         self._empty.setVisible(not has_rows)
         self._empty_create.setVisible(not has_accounts)
-        self._set_empty_copy(has_accounts=has_accounts)
+        self._set_empty_copy(
+            has_accounts=has_accounts,
+            only_hidden=all_archived and not include_archived,
+        )
         self._sync_actions()
 
     def create_account(self) -> None:
@@ -213,8 +237,8 @@ class AccountsPage(QWidget):
         self._notify("Account restored")
 
     def _selected(self) -> Account | None:
-        row = self._table.currentRow()
-        if row < 0 or row >= len(self._rows):
+        row = selected_row(self._table)
+        if row is None or row >= len(self._rows):
             return None
         return self._rows[row]
 
@@ -228,7 +252,7 @@ class AccountsPage(QWidget):
         self._archive.setEnabled(account is not None and not account.archived)
         self._restore.setEnabled(account is not None and account.archived)
 
-    def _set_empty_copy(self, *, has_accounts: bool) -> None:
+    def _set_empty_copy(self, *, has_accounts: bool, only_hidden: bool) -> None:
         heading = self._empty.findChild(QLabel, "emptyTitle")
         detail = None
         for child in self._empty.findChildren(QLabel):
@@ -236,6 +260,11 @@ class AccountsPage(QWidget):
                 detail = child
                 break
         if heading is None:
+            return
+        if only_hidden:
+            heading.setText("All accounts are archived")
+            if detail is not None:
+                detail.setText("Turn on Show archived to view or restore them.")
             return
         if has_accounts:
             heading.setText("No matching accounts")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime
 
 from PySide6.QtGui import QColor
@@ -64,6 +65,20 @@ def format_money(amount: Money) -> str:
     return f"{grouped} {amount.currency.code}"
 
 
+_GROUPED_AMOUNT = re.compile(r"[+-]?[0-9]{1,3}(,[0-9]{3})+(\.[0-9]*)?")
+
+
+def parse_amount_text(text: str) -> str:
+    """Return typed amount text without the grouping used by ``format_money``.
+
+    Misplaced commas are kept so validation rejects them instead of guessing.
+    """
+    cleaned = text.strip()
+    if _GROUPED_AMOUNT.fullmatch(cleaned):
+        return cleaned.replace(",", "")
+    return cleaned
+
+
 _MONTHS = (
     "Jan",
     "Feb",
@@ -85,7 +100,9 @@ def format_date(value: date) -> str:
 
 
 def format_datetime(value: datetime) -> str:
-    return f"{format_date(value.date())}, {value.hour:02d}:{value.minute:02d}"
+    """Return a timezone-aware instant in the computer's local time."""
+    local = value.astimezone()
+    return f"{format_date(local.date())}, {local.hour:02d}:{local.minute:02d}"
 
 
 def amount_color(transaction: LedgerTransaction, tokens: ThemeTokens) -> QColor:

@@ -31,7 +31,7 @@ from flow.domain.accounts import Account
 from flow.domain.money import Money
 from flow.domain.transactions import LedgerTransaction, TransactionType
 from flow.presentation.design.scale import scaled
-from flow.presentation.formatters import TRANSACTION_TYPE_LABELS
+from flow.presentation.formatters import TRANSACTION_TYPE_LABELS, parse_amount_text
 
 _CREATE_TYPES = (
     TransactionType.EXPENSE,
@@ -108,6 +108,9 @@ class TransactionDialog(QDialog):
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
         )
+        save = buttons.button(QDialogButtonBox.StandardButton.Save)
+        save.setText("Save changes" if transaction is not None else "Record transaction")
+        save.setProperty("kind", "primary")
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
 
@@ -140,7 +143,7 @@ class TransactionDialog(QDialog):
     def income_command(self) -> RecordIncomeCommand:
         return RecordIncomeCommand(
             account_id=self._account_id(),
-            amount_major=self._amount.text().strip(),
+            amount_major=self._amount_text(),
             occurred_on=self.occurred_on(),
             description=self._description.text(),
             notes=self._notes.toPlainText(),
@@ -149,7 +152,7 @@ class TransactionDialog(QDialog):
     def expense_command(self) -> RecordExpenseCommand:
         return RecordExpenseCommand(
             account_id=self._account_id(),
-            amount_major=self._amount.text().strip(),
+            amount_major=self._amount_text(),
             occurred_on=self.occurred_on(),
             description=self._description.text(),
             notes=self._notes.toPlainText(),
@@ -158,7 +161,7 @@ class TransactionDialog(QDialog):
     def deposit_command(self) -> DepositCommand:
         return DepositCommand(
             account_id=self._account_id(),
-            amount_major=self._amount.text().strip(),
+            amount_major=self._amount_text(),
             occurred_on=self.occurred_on(),
             description=self._description.text(),
             notes=self._notes.toPlainText(),
@@ -167,7 +170,7 @@ class TransactionDialog(QDialog):
     def withdraw_command(self) -> WithdrawCommand:
         return WithdrawCommand(
             account_id=self._account_id(),
-            amount_major=self._amount.text().strip(),
+            amount_major=self._amount_text(),
             occurred_on=self.occurred_on(),
             description=self._description.text(),
             notes=self._notes.toPlainText(),
@@ -177,7 +180,7 @@ class TransactionDialog(QDialog):
         return TransferCommand(
             source_account_id=self._account_id(),
             destination_account_id=str(self._destination.currentData()),
-            amount_major=self._amount.text().strip(),
+            amount_major=self._amount_text(),
             occurred_on=self.occurred_on(),
             description=self._description.text(),
             notes=self._notes.toPlainText(),
@@ -197,13 +200,16 @@ class TransactionDialog(QDialog):
             destination = self._account_id()
         return EditTransactionCommand(
             transaction_id=str(self._transaction.id),
-            amount_major=self._amount.text().strip(),
+            amount_major=self._amount_text(),
             occurred_on=self.occurred_on(),
             description=self._description.text(),
             notes=self._notes.toPlainText(),
             source_account_id=source,
             destination_account_id=destination,
         )
+
+    def _amount_text(self) -> str:
+        return parse_amount_text(self._amount.text())
 
     def _account_id(self) -> str:
         return str(self._account.currentData())
@@ -247,7 +253,7 @@ class TransactionDialog(QDialog):
         if account is None:
             return "Choose an account."
         try:
-            amount = Money.from_major(self._amount.text().strip(), account.currency)
+            amount = Money.from_major(self._amount_text(), account.currency)
         except FlowError as exc:
             return str(exc)
         if not amount.is_positive:
